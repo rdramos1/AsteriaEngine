@@ -63,7 +63,7 @@ namespace Asteria {
    foreach(var factory in group){
     var b=factory();
     if(b==null||b.Self!=null)throw new InvalidOperationException("The factory must create a new instance.");
-    b.entities=()=>items;b.Canvas=Canvas;b.Self=obj;b.Input=Input;b.Camera=Camera;b.Hud=Hud;b.Player=items.FirstOrDefault(o=>o.IsPlayer);
+    b.entities=()=>items;b.GraphicsOptions=renderer.Options;b.Canvas=Canvas;b.Self=obj;b.Input=Input;b.Camera=Camera;b.Hud=Hud;b.Player=items.FirstOrDefault(o=>o.IsPlayer);
     b.SceneWidth=current.Width;b.SceneHeight=current.Height;b.SceneName=current.Name;
     b.Key=Input.Key;b.Find=Find;b.Request=LoadScene;b.create=Spawn;b.remove=o=>removed.Add(o);
     b.DestroySelf=()=>removed.Add(obj);b.Score=()=>Score;b.AddScore=n=>Score+=n;
@@ -78,7 +78,7 @@ namespace Asteria {
   void Enter(Scene scene){
    foreach(var b in scripts)b.Stop();
    scripts.Clear();items.Clear();removed.Clear();pending.Clear();goals.Clear();messages.Clear();mixer.Stop();
-   if(Canvas!=null)Canvas.Dispose();Canvas=scene.Canvas.Copy();
+   if(Canvas!=null)Canvas.Dispose();Canvas=scene.Canvas.Copy();renderer.Options=scene.Graphics.Copy();
    current=world.current=scene;next=null;Score=complete=0;Result=null;Hud=new Hud2D();
    items.AddRange(scene.Items.Select(o=>o.Copy()));Item.BindHierarchy(items);
    Camera=new Camera2D(scene,scene.Camera.Resolve(items));Camera.Snap();world.PhysicsReset();

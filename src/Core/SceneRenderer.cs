@@ -15,7 +15,26 @@ internal sealed class SceneRenderer:IDisposable {
  int W{get{return current.Width;}}
  int H{get{return current.Height;}}
  readonly Dictionary<int,ImageAttributes> alphaCache=new Dictionary<int,ImageAttributes>();
- public void Dispose(){foreach(var item in alphaCache.Values)item.Dispose();alphaCache.Clear();}
+ internal Asteria.RenderOptions Options;
+ internal string Backend="GDI+";
+ internal int Batches;
+ Gpu2D gpu;
+ string failed;
+ bool RenderGpu(Graphics g,Projection projection){
+  if(run==null||Options==null||!Options.OpenGL){Backend="GDI+";return false;}
+  string shader=Options.Shader??"return color;";
+  if(failed==shader)return false;
+  try{
+   if(gpu!=null&&gpu.Shader!=shader){gpu.Dispose();gpu=null;}
+   if(gpu==null)gpu=new Gpu2D(shader);
+   var image=gpu.Draw(this,projection,Options);
+   var state=g.Save();try{g.ResetTransform();g.DrawImageUnscaled(image,0,0);}finally{g.Restore(state);}
+   Backend="OpenGL "+gpu.Device;Batches=gpu.Calls;return true;
+  }catch(Exception e){
+   if(gpu!=null)gpu.Dispose();gpu=null;failed=shader;Backend="GDI+ • "+e.Message;Batches=0;return false;
+  }
+ }
+ public void Dispose(){if(gpu!=null)gpu.Dispose();foreach(var item in alphaCache.Values)item.Dispose();alphaCache.Clear();}
  void DrawFrame(Graphics g,Item item,int opacity,RectangleF visible,float cx,float cy){
   var frame=item.CurrentFrame;
   Asset art;
@@ -115,7 +134,7 @@ internal sealed class SceneRenderer:IDisposable {
   return renderOrder;
  }
  internal void RenderLayers(Graphics g,Projection projection){
-  cellsDrawn=0;
+  cellsDrawn=0;if(RenderGpu(g,projection))return;
   var maps=current.Maps.Count<2?current.Maps:current.Maps.OrderBy(m=>m.Number).ToList();
   int index=0;Layer2D layer=null;int number=0;bool first=true;
   foreach(var o in OrderForDisplay(run??current.Items)){

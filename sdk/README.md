@@ -110,3 +110,9 @@ Self.Animator.Set("speed", 3f);
 ```
 
 Use Signal in Start and set parameters in Update. Scripts receive runtime copies. Clip playback and state duration are independent.
+
+## Rendering
+
+Game → Graphics and materials enables OpenGL in Play and Windows builds. It is opt-in. Use a #RRGGBB sprite tint. Radius enables one radial light at LightX/LightY or Follow (object name). Ambient controls base brightness. Shadows are offset silhouettes. Particles emits up to 2048 glowing squares. Shader is the body of GLSL 1.20 vec4 material(vec4 color, vec2 uv) with premultiplied color. Default is return color; . Review shader code before use. Exposure and Vignette apply in a second pass. UI stays sharp above it.
+
+Set Scene.Graphics.OpenGL before starting or game.GraphicsOptions.OpenGL during play. Read Game2D.Backend and DrawCalls after drawing. Adjacent sprites and tiles sharing a texture batch together. The Windows compatibility context uses framebuffer readback for WinForms composition. The editor viewport and fallback use GDI+ without GPU effects.

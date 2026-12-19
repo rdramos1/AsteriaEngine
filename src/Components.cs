@@ -8,7 +8,7 @@ using System.Windows.Forms;
 partial class Studio {
  readonly HashSet<Item> goals=new HashSet<Item>(),removed=new HashSet<Item>();
  void ConnectGame(Asteria.Behaviour b,Item item){
-  b.Canvas=gameCanvas;b.entities=()=>run;b.Hud=hud;b.Player=player;
+  b.GraphicsOptions=drawing.Options;b.Canvas=gameCanvas;b.entities=()=>run;b.Hud=hud;b.Player=player;
   b.RegisterGoal=()=>{if(goals.Add(item))total++;};
   b.CompleteGoal=()=>{if(goals.Remove(item))completed++;};
   b.AddScore=points=>score+=points;

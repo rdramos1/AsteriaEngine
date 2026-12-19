@@ -19,7 +19,7 @@ partial class Studio {
  Type Build(string name,string text,string dest=null){
   if(dest==null){var cached=Reuse(name,text);if(cached!=null)return cached;}
   compilerStarts++;
-  using(var provider=new CSharpCodeProvider()){
+  using(var provider=ScriptCompiler()){
    var opts=new CompilerParameters{GenerateExecutable=false,GenerateInMemory=dest==null,OutputAssembly=dest,WarningLevel=4};
    opts.ReferencedAssemblies.AddRange(new[]{"System.dll","System.Core.dll","System.Drawing.dll","System.Windows.Forms.dll",typeof(Asteria.Behaviour).Assembly.Location,Application.ExecutablePath});
    var r=provider.CompileAssemblyFromSource(opts,text);
@@ -54,9 +54,12 @@ partial class Studio {
  void InstallScripts(Item item){
   foreach(var link in item.Components){
    if(link.Disabled)continue;
-   Type t=types[link.Id];
+   live.Add(Construct(item,link,types[link.Id]));
+  }
+ }
+ Asteria.Behaviour Construct(Item item,Link link,Type t){
    var b=(Asteria.Behaviour)Activator.CreateInstance(t);
-   b.Camera=gameCamera;b.SceneWidth=W;b.SceneHeight=H;b.SceneName=current.Name;b.Request=RequestScene;
+   b.LinkId=link.Id;b.Camera=gameCamera;b.SceneWidth=W;b.SceneHeight=H;b.SceneName=current.Name;b.Request=RequestScene;
    b.Input=input;ConnectGame(b,item);b.Self=item;b.Key=k=>keys.Contains(k);b.Find=n=>run.FirstOrDefault(v=>v.Name==n);
    ConfigureDebug(b);b.Score=()=>score;
    b.PlaySound=()=>PlayItem(item);
@@ -65,8 +68,7 @@ partial class Studio {
     if(field==null||field.IsInitOnly)throw new Exception(t.Name+Ui.T(" • check Fields for ")+item.Name+" ("+setting.Name+")");
     field.SetValue(b,ConvertField(field.FieldType,setting.Value));
    }
-   live.Add(b);
-  }
+   return b;
  }
  void StopScripts(){
   ending=true;pendingObjects.Clear();types.Clear();
@@ -74,6 +76,7 @@ partial class Studio {
   live.Clear();signals.Clear();paused=mixer.Paused=false;clock.Reset();
  }
  bool Trust(Scene target){
+  if(target.Graphics.OpenGL&&target.Graphics.Shader!="return color;"&&bundle==null&&(testing||MessageBox.Show(this,Ui.T("Run trusted custom GLSL?"),"OpenGL",MessageBoxButtons.YesNo,MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2)!=DialogResult.Yes))return false;
   var names=ScriptScope(target).SelectMany(o=>o.Components).Where(l=>!l.Disabled).Select(l=>Lookup(l.Id)).Where(s=>s!=null).Select(s=>s.Name).Distinct().ToArray();
   if(!target.Items.Any(o=>o.Components.Any(l=>!l.Disabled)))return true;
   if(testing)throw new InvalidOperationException("Tests cannot authorize loaded projects.");

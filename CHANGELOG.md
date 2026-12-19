@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2
+
+Optional OpenGL renderer with GLSL materials, lighting, particles, shadows and post-processing.
+
 ## 0.1.9
 
 Animator state tables, transitions, property tracks, timeline and signals.

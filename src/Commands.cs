@@ -66,6 +66,7 @@ partial class Studio {
   Command(content,Ui.T("Open or insert"),Insert);
   Command(game,Ui.T("Apply demo scripts…"),ApplyExample);
   Command(game,Ui.T("Update early preview crystal…"),UpdateCrystal,"",()=>p.Sources.Any(LegacyCrystal));
+  Command(game,Ui.T("Graphics and materials"),EditGraphics,"",()=>run==null);
   Command(game,Ui.T("Game canvas"),EditCanvas,"",()=>run==null);
   Command(game,Ui.T("Input actions…"),ActionDialog);
   Command(game,Ui.T("Audio mixer…"),MixDialog);
@@ -73,6 +74,7 @@ partial class Studio {
   Command(game,Ui.T("Export last session metrics…"),MetricsDialog,"",()=>observations>0);
   Command(game,Ui.T("Build and run…"),ExportRun);
   Command(tools,Ui.T("Maximize or restore scene"),()=>focus.PerformClick());
+  Command(tools,Ui.T("Open plugin panel"),PluginPanel,"",()=>run==null);
   Command(tools,Ui.T("Quick start"),HelpEditor,"F1");
   Command(tools,Ui.T("Editor manual"),()=>OpenReference(this,"",true));
   Command(tools,Ui.T("C# reference"),()=>OpenReference(this));

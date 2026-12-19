@@ -104,6 +104,7 @@ partial class Studio:Form {
   Deactivate+=(s,e)=>ClearControls();
   KeyUp+=(s,e)=>keys.Remove(e.KeyCode);
   KeyDown+=(s,e)=>{
+   if(bundle==null&&run!=null&&e.Control&&e.Shift&&e.KeyCode==Keys.R){e.SuppressKeyPress=true;Safe(ReloadExternal);return;}
    if(DebugKey(e.KeyData)){e.SuppressKeyPress=true;return;}
    if(Shortcut(e)){e.SuppressKeyPress=true;return;}
    if(bundle!=null&&(e.KeyCode==Keys.Escape||e.KeyCode==Keys.F5)){
@@ -363,7 +364,7 @@ partial class Studio:Form {
   }
   Evidence("Completed rendering at 1080×710, 1620×980 and 1366×768");
   CheckLanguage(dir);
-  CheckFolders(dir);CheckHierarchy();CheckCanvas(dir);CheckAnimator();
+  CheckFolders(dir);CheckHierarchy();CheckCanvas(dir);CheckAnimator();CheckExtensions(dir);
   var compiled=Build(p.Sources[0].Name,p.Sources[0].Text);
   Expect(compiled.GetField("Speed")!=null&&compiled.GetField("Turn")!=null,"Compile and inspect sailboat fields");
   pick.Components[0].Fields.Add(new Setting{Name="Speed",Value="321"});
@@ -427,11 +428,12 @@ partial class Studio:Form {
  [STAThread] static int Main(string[] args){
   Application.EnableVisualStyles();
   try{
-   testing=args.Length>0&&(args[0]=="--test"||args[0]=="--measure"||args[0]=="--stability"||args[0]=="--filters"||args[0]=="--workshop"||args[0]=="--crossings"||args[0]=="--jumps");
+   testing=args.Length>0&&(args[0]=="--gpu"||args[0]=="--test"||args[0]=="--measure"||args[0]=="--stability"||args[0]=="--filters"||args[0]=="--workshop"||args[0]=="--crossings"||args[0]=="--jumps");
    if(testing)evidenceDir=Directory.CreateDirectory(Path.Combine(Environment.CurrentDirectory,Guid.NewGuid().ToString("N"))).FullName;
    if(!testing)Ui.Load(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Asteria","editor-language.txt"));
    using(var s=new Studio()){
     if(testing){
+     if(args[0]=="--gpu")return s.CheckGpu(evidenceDir);
      int status=(args[0]=="--crossings"||args[0]=="--jumps")?s.ShipLab(evidenceDir,args.Length==2?Math.Max(1,Math.Min(4096,int.Parse(args[1]))):1,args[0]=="--jumps"):args[0]=="--workshop"?s.WorkshopTest(evidenceDir,args.Length==2?Math.Max(1,Math.Min(1000,int.Parse(args[1]))):1):args[0]=="--filters"?s.MeasureScale(evidenceDir):args[0]=="--stability"?s.Endurance(evidenceDir,args.Length==2?Math.Max(1,Math.Min(10000,int.Parse(args[1]))):1):args[0]=="--measure"?s.MeasureScenes(evidenceDir):s.Verify(evidenceDir);
      Evidence("End • code "+status);
      return status;

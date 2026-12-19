@@ -3,6 +3,8 @@ $ErrorActionPreference='Stop'
 Push-Location $PSScriptRoot
 try {
  $fx="$env:windir\Microsoft.NET\Framework64\v4.0.30319"
+ $modern=Join-Path $env:LOCALAPPDATA 'Asteria\Roslyn-4.12.0\tasks\net472'
+ if(Test-Path "$modern\csc.exe"){$fx=$modern}
  $null=New-Item -ItemType Directory bin -Force
  $files=@(Get-ChildItem src -Recurse -File -Filter *.cs|ForEach-Object FullName)
  if(!$files.Count){throw 'Add a C# file under src.'}
