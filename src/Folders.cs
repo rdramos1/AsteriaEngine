@@ -16,6 +16,12 @@ partial class Studio {
   if(!testing&&bundle==null)folderTimer.Start();
   FormClosed+=(s,e)=>folderTimer.Dispose();
  }
+ void OpenArgument(string file){
+  string full=Path.GetFullPath(file);
+  if(!String.Equals(Path.GetExtension(full),".ely",StringComparison.OrdinalIgnoreCase))throw new InvalidDataException("Expected an .ely project.");
+  OpenDocument(full);
+  if(p.SceneBrushes.Count>0){ShowBrushes(true);Message(Ui.T("Choose a brush, then Paint. Right-click erases. Esc stops."));}
+ }
  void OpenDocument(string file){
   Project next;FolderProject storage=null;
   if(FolderProject.IsFolder(file))storage=FolderProject.Open(file,out next);
@@ -57,7 +63,7 @@ partial class Studio {
   var settings=Path.Combine(root,"Settings","Project.xml");
   var doc=new XmlDocument{XmlResolver=null};doc.Load(settings);
   var assets=doc.DocumentElement["Assets"];assets.PrependChild(assets.LastChild);doc.Save(settings);
-  OpenDocument(file);
+  OpenArgument(file);
   Expect(p.Assets[scene.Items.Last().Art].ResourceId==project.Assets[boat.Art].ResourceId&&p.Prefabs[0].Id==prefab.Id&&p.Palette.Count==1&&scene.Items.Last().Clips.Count==1,"Reordered assets resolve by ID across folder round trip");
   var script=Directory.GetFiles(root,"*.cs",SearchOption.AllDirectories).Single();
   File.AppendAllText(script,"\n// external");

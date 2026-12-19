@@ -547,6 +547,7 @@ internal static class Ui {
   {"Game","Jogo"},
   {"C# API   /   @VERSION@","API C#   /   @VERSION@"},
   {"Language","Idioma"},
+  {"Choose a brush, then Paint. Right-click erases. Esc stops.","Escolha um pincel e clique em Pintar. O botão direito apaga. Esc encerra."},
   {"Brushes","Pincéis"},
   {"+ Free","+ Livre"},
   {"+ Grid","+ Grade"},

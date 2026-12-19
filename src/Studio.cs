@@ -430,11 +430,12 @@ partial class Studio:Form {
  [STAThread] static int Main(string[] args){
   Application.EnableVisualStyles();
   try{
-   testing=args.Length>0&&(args[0]=="--grove"||args[0]=="--gpu"||args[0]=="--test"||args[0]=="--measure"||args[0]=="--stability"||args[0]=="--filters"||args[0]=="--workshop"||args[0]=="--crossings"||args[0]=="--jumps");
+   testing=args.Length>0&&(args[0]=="--brush-lab"||args[0]=="--grove"||args[0]=="--gpu"||args[0]=="--test"||args[0]=="--measure"||args[0]=="--stability"||args[0]=="--filters"||args[0]=="--workshop"||args[0]=="--crossings"||args[0]=="--jumps");
    if(testing)evidenceDir=Directory.CreateDirectory(Path.Combine(Environment.CurrentDirectory,Guid.NewGuid().ToString("N"))).FullName;
    if(!testing)Ui.Load(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Asteria","editor-language.txt"));
    using(var s=new Studio()){
     if(testing){
+     if(args[0]=="--brush-lab")return s.GroveSample(evidenceDir,true);
      if(args[0]=="--grove")return s.GroveSample(evidenceDir);
      if(args[0]=="--gpu")return s.CheckGpu(evidenceDir);
      int status=(args[0]=="--crossings"||args[0]=="--jumps")?s.ShipLab(evidenceDir,args.Length==2?Math.Max(1,Math.Min(4096,int.Parse(args[1]))):1,args[0]=="--jumps"):args[0]=="--workshop"?s.WorkshopTest(evidenceDir,args.Length==2?Math.Max(1,Math.Min(1000,int.Parse(args[1]))):1):args[0]=="--filters"?s.MeasureScale(evidenceDir):args[0]=="--stability"?s.Endurance(evidenceDir,args.Length==2?Math.Max(1,Math.Min(10000,int.Parse(args[1]))):1):args[0]=="--measure"?s.MeasureScenes(evidenceDir):s.Verify(evidenceDir);
@@ -444,6 +445,8 @@ partial class Studio:Form {
     if(args.Length==1&&args[0]=="--capture")s.Shown+=(sender,ev)=>s.BeginInvoke(new Action(()=>{
      using(var shot=new Bitmap(s.Width,s.Height)){s.DrawToBitmap(shot,new Rectangle(Point.Empty,s.Size));shot.Save(Path.Combine(Environment.CurrentDirectory,"Asteria-@VERSION@-Crystal.png"));}
     }));
+    if(args.Length==1&&String.Equals(Path.GetExtension(args[0]),".ely",StringComparison.OrdinalIgnoreCase))
+     s.OpenArgument(args[0]);
     Application.Run(s);
    }
    return 0;

@@ -19,6 +19,8 @@ Package.ps1 validates an extracted SDK in a temporary directory, tests the exter
 
 ## Start here
 
+- [Brush Lab, installation and Windows file association](docs/BrushLab.md)
+
 - [Editor quick start](docs/GettingStarted.md), [manual](docs/Manual.md) and [C# API](docs/API.md)
 - [SDK for independent games](sdk/README.md)
 - [Migration from earlier releases](docs/Migration.md)

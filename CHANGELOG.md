@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.13
+
+Preview. Open a quoted .ely path on startup, register the current-user Windows editor and generate Brush Lab with free and grid variants.
+
 ## 0.1.12
 
 Indexed visibility, streaming decoded images, bounded GPU texture cache and dense-scene regression.

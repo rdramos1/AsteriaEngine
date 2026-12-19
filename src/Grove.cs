@@ -19,7 +19,7 @@ partial class Studio {
  static void Oval(Graphics g,string hex,int x,int y,int w,int h){
   using(var ink=new SolidBrush(ColorTranslator.FromHtml("#"+hex)))g.FillEllipse(ink,x,y,w,h);
  }
- int GroveSample(string dir){
+ int GroveSample(string dir,bool lab=false){
   var data=new Project();var scene=new Scene{Name="Lantern Grove"};data.Scenes.Add(scene);
   data.Folders.AddRange(new[]{"Sprites","Scripts","Prefabs"});
   var rng=new Random(92);
@@ -88,13 +88,37 @@ public class Walk : Behaviour
   scene.Canvas.Widgets.Add(new Widget{Name="Speed",Text="Speed   170",Anchor=Anchor2D.TopRight,X=-18,Y=16,Width=134,Height=36,Tint="#235450"});
   scene.Canvas.Widgets.Add(new Widget{Name="Controls",Kind=WidgetKind.Panel,Text="LANTERN GROVE    /    WASD",X=16,Y=16,Width=302,Height=36,Tint="#183c38"});
   scene.Graphics.OpenGL=true;scene.Graphics.Follow="Lantern";scene.Graphics.Radius=300;scene.Graphics.Ambient=.7f;scene.Graphics.Shadows=true;scene.Graphics.Particles=30;
-  var file=Path.Combine(dir,"Grove","Grove.ely");FolderProject.Create(file,data);
+  string label=lab?"Brush Lab":"Grove";
+  if(lab){
+   scene.Name=label;
+   scene.Canvas.Find("Controls").Text="BRUSH LAB    /    WASD";
+   scene.Items.RemoveAll(o=>o.PaintedBy!=""&&o!=sample&&o.Y>125&&o.Y<450&&o.X<800);
+   var pathBrush=new SceneBrush{Grid=true,CellSize=32,Layer=-1,Name="Stone path"};
+   var plane=new TilePlane{Name=pathBrush.Name,Number=-1,Size=32};
+   scene.Maps.Add(plane);data.SceneBrushes.Add(pathBrush);
+   for(int i=0;i<3;i++){
+    var shade=new[]{"9faf96","9aa49b","c1af90"}[i];
+    var stone=GroveArt(data,"Stone"+i,32,32,g=>{
+     Oval(g,"243e39",1,5,30,26);Oval(g,shade,1,2,29,26);Oval(g,"d9cfb1",7,6,12,4);
+    });
+    var tile=new BrushVariant{Name=stone.Name,Width=32,Height=32,ImageId=stone.ResourceId};
+    pathBrush.Variants.Add(tile);
+    data.Palette.Add(new TilePreset{Name=tile.Name,Brush=tile.Cell()});
+   }
+   for(int x=2;x<10;x++)plane.Set(x,10-(x-2)/3,pathBrush.Variants[x%3].Cell());
+   Expect(scene.Items.Count<95&&plane.Cells.Count==8,"Open practice area and eight walkable stones");
+  }
+  var file=Path.Combine(dir,label,label+".ely");FolderProject.Create(file,data);
   var loaded=Project.LoadForPlay(file,2);
   using(var game=new Game2D(loaded))using(var image=new Bitmap(960,540))using(var g=Graphics.FromImage(image)){
    game.Start();game.Draw(g,image.Size);image.Save(Path.Combine(dir,"Grove.png"));Evidence(game.Backend);
   }
   loaded.Release();
-  SetProject(data,null);
+  if(lab){
+   data.Release();OpenArgument(file);
+   Expect(path==file&&p.SceneBrushes.Count==3&&p.Palette.Count==3&&p.Scenes[0].Maps.Single().Cells.Count==8&&run==null,"Quoted project path opens without script execution");
+   scene=p.Scenes[0];
+  }else SetProject(data,null);
   Opacity=0;ShowInTaskbar=false;StartPosition=FormStartPosition.Manual;Location=new Point(-30000,-30000);WindowState=FormWindowState.Normal;Show();Size=new Size(1366,768);Arrange();
   ShowBrushes(true);brushInspector.Visible=true;brushInspector.BringToFront();
   using(var image=new Bitmap(Width,Height)){DrawToBitmap(image,new Rectangle(Point.Empty,Size));image.Save(Path.Combine(dir,"BrushEditor.png"));}
@@ -110,7 +134,7 @@ public class Walk : Behaviour
   gameCanvas.Pointer(new Point(900,30),new Size(960,540),false);Motion(.016f);
   Expect(gameCanvas.Find("Speed").Text.Contains("300"),"Canvas click updates script and data binding");
   StopScripts();run=null;running=pending=null;
-  var exe=Path.Combine(dir,"Grove.exe");Package(exe);CheckPlayer(exe);
+  var exe=Path.Combine(dir,label+".exe");Package(exe);CheckPlayer(exe);
   return 0;
  }
 }
