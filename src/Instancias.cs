@@ -4,14 +4,6 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Windows.Forms;
 
-namespace Asteria {
- public abstract partial class Behaviour {
-  internal Func<string,int,int,Item> create;
-  internal Action<Item> remove;
-  public Item Spawn(string prefab,int x,int y){return create(prefab,x,y);}
-  public void Destroy(Item target){if(target!=null)remove(target);}
- }
-}
 partial class Studio {
  readonly List<Item> pendingObjects=new List<Item>();
  readonly Dictionary<string,Type> types=new Dictionary<string,Type>();
@@ -105,4 +97,3 @@ public class Efeito : Behaviour{
   Toggle();bundle=null;built.Clear();SetProject(Project.ClassicFixture(),null);
  }
 }
-

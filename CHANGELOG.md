@@ -1,5 +1,9 @@
 # Histórico de versões
 
+## 0.1.1
+
+Separação da biblioteca Asteria.Runtime.dll. Os scripts do editor usam os tipos da DLL. O jogo Windows exportado incorpora a biblioteca e continua sendo um único executável.
+
 ## 0.1
 
 Versão inicial do Astéria Engine.

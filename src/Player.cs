@@ -34,6 +34,10 @@ class Program {
   try {
    using(var stream=Assembly.GetExecutingAssembly().GetManifestResourceStream(""AstEngine.bin""))
    using(var r=new System.IO.BinaryReader(stream)){
+    Assembly core;
+    using(var input=Assembly.GetExecutingAssembly().GetManifestResourceStream(""Asteria.Runtime.dll""))
+    using(var reader=new System.IO.BinaryReader(input))core=Assembly.Load(reader.ReadBytes((int)input.Length));
+    AppDomain.CurrentDomain.AssemblyResolve+=(s,e)=>e.Name==core.FullName?core:null;
     var engine=Assembly.Load(r.ReadBytes((int)stream.Length));
     AppDomain.CurrentDomain.AssemblyResolve+=(s,e)=>e.Name==engine.FullName?engine:null;
     if(verify)return (int)engine.GetType(""AsteriaPlayer"").GetMethod(""ValidatePackage"").Invoke(null,null);
@@ -64,6 +68,7 @@ class Program {
     var args=new CompilerParameters{GenerateExecutable=true,GenerateInMemory=false,OutputAssembly=exe,CompilerOptions="/target:winexe /optimize+ /win32icon:\""+icon+"\""};
     args.ReferencedAssemblies.AddRange(new[]{"System.dll","System.Windows.Forms.dll"});
     string engine=Path.Combine(temp,"AstEngine.bin");
+    args.EmbeddedResources.Add(typeof(Asteria.Behaviour).Assembly.Location);
     File.Copy(Application.ExecutablePath,engine);args.EmbeddedResources.Add(engine);
     var links=p.AllObjects().SelectMany(o=>o.Components).Where(l=>!l.Disabled).Select(l=>l.Id).Distinct();
     foreach(var id in links){
@@ -165,12 +170,3 @@ class Program {
   return f;
  }
 }
-
-
-
-
-
-
-
-
-

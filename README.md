@@ -1,6 +1,6 @@
 # Astéria Engine
 
-Editor de jogos 2D para Windows em C# com WinForms e GDI+. A versão atual fica em [VERSION](VERSION). O executável local é **AsteriaEngine.exe**.
+Editor de jogos 2D para Windows em C# com WinForms e GDI+. A versão atual fica em [VERSION](VERSION). Mantenha **AsteriaEngine.exe** e **Asteria.Runtime.dll** juntos. A exportação incorpora o runtime no jogo.
 
 ## Compilar
 
