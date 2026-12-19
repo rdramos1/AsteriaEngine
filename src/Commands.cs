@@ -54,6 +54,7 @@ partial class Studio {
   Command(edit,Ui.T("Edit history…"),HistoryPanel);
   Command(edit,Ui.T("Duplicate selection"),Duplicate,"Ctrl+D",()=>pick!=null);
   Command(edit,Ui.T("Delete selection"),Remove,"Delete",()=>pick!=null);
+  Command(world,Ui.T("Create or edit canvas…"),EditCanvas,"",()=>run==null);
   Command(world,Ui.T("Animator"),EditAnimator,"",()=>pick!=null&&run==null);
   Command(world,Ui.T("Hierarchy and groups"),EditHierarchy,"",()=>pick!=null&&run==null);
   Command(world,Ui.T("New scene…"),NewScene);

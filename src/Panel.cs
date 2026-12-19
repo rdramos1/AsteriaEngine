@@ -24,8 +24,8 @@ partial class Studio {
   Title(left,Ui.T("Hierarchy"),12,6,130).ForeColor=mint;
   Put(left,count,160,6,56,27);count.ForeColor=dim;count.TextAlign=ContentAlignment.MiddleRight;
   Put(left,objects,10,38,230,164);InitList(objects);
-  objects.SelectedIndexChanged+=(s,e)=>{if(!busy){SelectItem(objects.SelectedItem as Item);RememberSelection();}};
-  objects.DoubleClick+=(s,e)=>Safe(ProgramObject);
+  objects.SelectedIndexChanged+=(s,e)=>{if(!busy){var selected=objects.SelectedItem;SelectItem(selected as Item);if(selected!=null&&!(selected is Item)){busy=true;objects.SelectedItem=selected;busy=false;}RememberSelection();}};
+  objects.DoubleClick+=(s,e)=>{if(objects.SelectedItem is Asteria.Widget||objects.SelectedItem is Asteria.Canvas2D)Safe(EditCanvas);else Safe(ProgramObject);};
   Btn(left,Ui.T("Duplicate"),10,210,102,Duplicate);Btn(left,Ui.T("Delete"),118,210,102,Remove);
   Put(left,shelf,0,250,250,390);
   Title(shelf,Ui.T("Project"),12,0,108).ForeColor=mint;
@@ -33,7 +33,7 @@ partial class Studio {
   Btn(shelf,Ui.T("+ Folder"),10,38,95,()=>NewFolder());
   Btn(shelf,Ui.T("+ C# script"),110,38,110,()=>CreateCode(false),true);
   Put(shelf,tree,10,78,210,192);tree.BackColor=ink;tree.BorderStyle=BorderStyle.None;tree.HideSelection=false;tree.ItemHeight=24;tree.ShowLines=false;tree.Indent=15;
-  tree.AfterSelect+=(s,e)=>{selection.Text=Ui.T("Assets")+(Folder()==""?"":"  /  "+Folder())+(Resource() is string?"":"   ›   "+Resource());cards.Invalidate(true);if(Resource() is Source&&options.Items.Contains(Resource()))options.SelectedItem=Resource();
+  tree.AfterSelect+=(s,e)=>{selection.Text=Ui.T("Assets")+(Folder()==""?"":"  /  "+Folder())+(Resource() is string?"":"   ›   "+Resource());FilterCards();cards.Invalidate(true);if(Resource() is Source&&options.Items.Contains(Resource()))options.SelectedItem=Resource();
    var a=Resource() as Asset;preview.Image=a==null?null:a.Image;context.Text=a!=null?a.Name:Resource() is Source?"C#   /   "+Resource():Ui.T("Drag files between folders");};
   tree.NodeMouseDoubleClick+=(s,e)=>{tree.SelectedNode=e.Node;Safe(Insert);};
   tree.AllowDrop=true;

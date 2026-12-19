@@ -89,7 +89,7 @@ partial class Studio:Form {
   Put(this,top,0,0,1200,58);Put(this,left,0,64,226,610);Put(this,right,950,64,258,610);
   Put(this,bottom,0,680,1200,30);Put(bottom,note,0,0,1180,30);note.TextAlign=ContentAlignment.MiddleLeft;
   Put(this,view,234,116,700,540);view.BackColor=ink;
-  SetupChrome();SetupLibrary();InitHistory();InitFolders();CanvasEvents();
+  SetupChrome();SetupLibrary();ExplorerActions();InitHistory();InitFolders();CanvasEvents();
   scenes.SelectedIndexChanged+=(s,e)=>{if(!busy&&scenes.SelectedIndex>=0){ExitPaint();p.Active=scenes.SelectedIndex;ResetView();RefreshScene(scene.Items.LastOrDefault());Changed();}};
   SetupInspector();
   SetupFields();SetupCollision();SetupCamera();SetupActions();
@@ -168,7 +168,7 @@ partial class Studio:Form {
  void RefreshScene(Item item){
   Item.BindHierarchy(scene.Items);
   Dimensions();busy=true;count.Text=scene.Items.Count.ToString();objects.Items.Clear();
-  foreach(var o in scene.Items.OrderBy(v=>v.Layer).Reverse())objects.Items.Add(o);
+  UpdateHierarchy();
   busy=false;SelectItem(item);
  }
  void SelectItem(Item o){
@@ -364,7 +364,7 @@ partial class Studio:Form {
   }
   Evidence("Completed rendering at 1080×710, 1620×980 and 1366×768");
   CheckLanguage(dir);
-  CheckFolders(dir);CheckHierarchy();CheckCanvas(dir);CheckAnimator();CheckExtensions(dir);
+  CheckFolders(dir);CheckHierarchy();CheckCanvas(dir);CheckAnimator();CheckExtensions(dir);CheckExplorer(dir);
   var compiled=Build(p.Sources[0].Name,p.Sources[0].Text);
   Expect(compiled.GetField("Speed")!=null&&compiled.GetField("Turn")!=null,"Compile and inspect sailboat fields");
   pick.Components[0].Fields.Add(new Setting{Name="Speed",Value="321"});

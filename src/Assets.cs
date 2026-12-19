@@ -173,7 +173,9 @@ partial class Studio {
   cards.SuspendLayout();
   foreach(Control card in cards.Controls){
    var name=Project.DirOf(card.Tag)+"/"+Project.FileNameOf(card.Tag);
-   card.Visible=term==""||name.IndexOf(term,StringComparison.CurrentCultureIgnoreCase)>=0;
+   var folder=Folder();
+   card.Visible=term==""?(folder==""||name.StartsWith(folder+"/",StringComparison.OrdinalIgnoreCase)):
+    term.Split(new[]{' '},StringSplitOptions.RemoveEmptyEntries).All(word=>name.IndexOf(word,StringComparison.CurrentCultureIgnoreCase)>=0);
   }
   cards.AutoScrollPosition=Point.Empty;
   cards.ResumeLayout();

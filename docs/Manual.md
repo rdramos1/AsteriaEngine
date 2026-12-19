@@ -114,6 +114,12 @@ Run sdk/InstallCompiler.ps1 once for the optional pinned Microsoft Roslyn 4.12 t
 
 Window → Open plugin panel loads one trusted DLL implementing Asteria.IEditorPanel against Asteria.Runtime.dll. Create receives a detached Project snapshot and returns a WinForms Control. The panel has full user permissions. There is no automatic plugin discovery.
 
+## Explorer and hierarchy
+
+Select a folder to narrow thumbnails. Click the path to go up. Multi-word search matches names and paths across folders. Escape clears the search. Hover a thumbnail to check its path. Right-click a hierarchy item or press F2 to rename and replace its base sprite without losing ID or components. Active animation frames still override the base image.
+
+Scene → Create or edit canvas adds one named canvas per scene on Apply. Double-click it or a nested widget to edit. A script can bind data in Update with Canvas.Find("Health").Value = health / 100f. Subscribe to Canvas.Click in Start and unsubscribe in Stop.
+
 ## Rendering
 
 Game → Graphics and materials enables OpenGL in Play and Windows builds. It is opt-in. Use a #RRGGBB sprite tint. Radius enables one radial light at LightX/LightY or Follow (object name). Ambient controls base brightness. Shadows are offset silhouettes. Particles emits up to 2048 glowing squares. Shader is the body of GLSL 1.20 vec4 material(vec4 color, vec2 uv) with premultiplied color. Default is return color; . Review shader code before use. Exposure and Vignette apply in a second pass. UI stays sharp above it.

@@ -1,4 +1,4 @@
-param([switch]$BuildOnly)
+param([switch]$BuildOnly,[switch]$SideBySide)
 $ErrorActionPreference='Stop'
 Set-Location $PSScriptRoot
 $v=(Get-Content VERSION -Raw).Trim()
@@ -35,5 +35,6 @@ if(!$BuildOnly){
  if(!$log -or (Get-Content $log.FullName -Tail 1) -notmatch 'code 0'){throw 'Incomplete regression log'}
  Write-Output ("Checks passed in "+$log.FullName+" = "+(Select-String -Path $log.FullName -Pattern 'OK •').Count)
 }
-Copy-Item "$build\AsteriaEngine.exe","$build\Asteria.Runtime.dll" . -Force
+$destination=if($SideBySide){New-Item Distribution\Editor -ItemType Directory -Force}else{Get-Item .}
+Copy-Item "$build\AsteriaEngine.exe","$build\Asteria.Runtime.dll" $destination.FullName -Force
 Write-Output "Astéria Engine $v"

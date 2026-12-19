@@ -547,6 +547,8 @@ internal static class Ui {
   {"Game","Jogo"},
   {"C# API   /   @VERSION@","API C#   /   @VERSION@"},
   {"Language","Idioma"},
+  {"Create or edit canvas…","Criar ou editar Canvas…"},
+  {"Rename or replace sprite…","Renomear ou trocar imagem…"},
   {"Open plugin panel","Abrir painel de plugin"},
   {"Run this trusted plugin with full local permissions?","Executar este plugin de confiança com permissões locais completas?"},
   {"Reload trusted C# scripts with local permissions?","Recarregar scripts C# de confiança com permissões locais?"},

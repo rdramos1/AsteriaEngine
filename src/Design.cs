@@ -109,7 +109,7 @@ partial class Studio {
     if(model!=null)TextRenderer.DrawText(g,"◆",Font,new Point(1,1),Color.Aquamarine);
     if(Resource()==obj)using(var pen=new Pen(mint,2))g.DrawRectangle(pen,1,1,83,81);
    };
-   CardDrag(card,obj);card.Click+=(s,e)=>SelectResource(obj);
+   hints.SetToolTip(card,Project.DirOf(obj)+"/"+name);CardDrag(card,obj);card.Click+=(s,e)=>SelectResource(obj);
    card.DoubleClick+=(s,e)=>Safe(Insert);cards.Controls.Add(card);
   }
   cards.ResumeLayout();FilterCards();
@@ -127,9 +127,11 @@ partial class Studio {
    if(chosen)using(var b=new SolidBrush(mint))e.Graphics.FillRectangle(b,rect.X,rect.Y,3,rect.Height);
    var item=l.Items[e.Index] as Item;
    string text=l.Items[e.Index].ToString();
+   if(l.Items[e.Index] is Asteria.Widget)text="      ↳  "+text;
    if(item!=null){
     var layer=scene.Layer(item.Layer);
     text=(layer==null?"":!layer.Visible?"[–] ":layer.Locked?"[L] ":"")+(String.IsNullOrEmpty(item.PrefabId)?"":"◇ ")+item.Name;
+    for(var parent=item.Parent;parent!=null;parent=parent.Parent)text="  ↳ "+text;
     var bmp=p.Assets[item.Art].Image;
     e.Graphics.DrawImage(bmp,10,rect.Top+4,18,18);
     TextRenderer.DrawText(e.Graphics,item.Layer.ToString(),Font,new Rectangle(rect.Width-40,rect.Top,34,rect.Height),dim,TextFormatFlags.VerticalCenter|TextFormatFlags.Right);

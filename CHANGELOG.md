@@ -1,6 +1,8 @@
 # Changelog
 
-## 0.2
+## 0.1.10
+
+Preview. Roslyn hot reload, trusted plugin panels, folder-aware thumbnail search, hierarchy sprite replacement and explicit game canvas with editable widgets.
 
 Optional OpenGL renderer with GLSL materials, lighting, particles, shadows and post-processing.
 

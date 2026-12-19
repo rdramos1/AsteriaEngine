@@ -1,11 +1,11 @@
-param([switch]$Rebuild)
+param([switch]$Rebuild,[switch]$SideBySide)
 $ErrorActionPreference='Stop'
 $repo=Split-Path $PSScriptRoot
 Push-Location $repo
 try{
- if($Rebuild){& .\Build.ps1}
+ if($Rebuild){& .\Build.ps1 -SideBySide:$SideBySide}
  $v=(Get-Content VERSION -Raw).Trim()
- $dll=Get-Item Asteria.Runtime.dll
+ $dll=if($SideBySide){Get-Item Distribution\Editor\Asteria.Runtime.dll}else{Get-Item Asteria.Runtime.dll}
  if($dll.VersionInfo.ProductVersion -ne $v){throw 'Rebuild the runtime for this version.'}
  $null=New-Item Distribution -ItemType Directory -Force
  $folder=New-Item -ItemType Directory -Path (Join-Path $env:TEMP ("AsteriaSDK-"+[guid]::NewGuid().ToString('N')) )

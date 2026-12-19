@@ -38,13 +38,16 @@ namespace Asteria {
   public Widget Copy(){return (Widget)MemberwiseClone();}
  }
  public sealed class Canvas2D:IDisposable {
+  public string Name="Canvas";
+  public bool Created;
+  public override string ToString(){return "▣   "+Name;}
   public List<Widget> Widgets=new List<Widget>();
   public string Menu="";
   public byte[] FontData;
   PrivateFontCollection fonts;IntPtr bytes;
   Widget hover,pressed;
   public event Action<Widget> Click,Enter,Leave;
-  public Canvas2D Copy(){return new Canvas2D{Widgets=Widgets.Select(w=>w.Copy()).ToList(),Menu=Menu,FontData=FontData};}
+  public Canvas2D Copy(){return new Canvas2D{Name=Name,Created=Created,Widgets=Widgets.Select(w=>w.Copy()).ToList(),Menu=Menu,FontData=FontData};}
   public Widget Find(string name){return Widgets.FirstOrDefault(w=>w.Name==name);}
   bool Active(Widget w){return w.Visible&&(string.IsNullOrEmpty(w.Menu)||w.Menu==Menu);}
   public void Pointer(Point point,Size size,bool down){
