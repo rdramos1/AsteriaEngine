@@ -1,5 +1,9 @@
 # Histórico de versões
 
+## 0.1.3
+
+Kit distribuível para criar jogos fora do editor. Inclui projeto C#, exemplo Farol de Órion, guia de integração e atualização da DLL, testes e exportação independente para Windows.
+
 ## 0.1.2
 
 Game2D executa componentes compilados em projetos externos. A biblioteca e o editor compartilham o simulador físico e o renderizador de sprites e mapas. Testes externos cobrem controles, coleta, colisão, desenho e transição.

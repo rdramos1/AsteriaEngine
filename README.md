@@ -2,6 +2,10 @@
 
 Editor de jogos 2D para Windows em C# com WinForms e GDI+. A versão atual fica em [VERSION](VERSION). Mantenha **AsteriaEngine.exe** e **Asteria.Runtime.dll** juntos. A exportação incorpora o runtime no jogo.
 
+## Criar um jogo em outro projeto
+
+Consulte o [guia do SDK](sdk/LEIA-ME.md). Na raiz do repositório, rode `./sdk/Empacotar.ps1 -Recompilar` no PowerShell 7. O processo compila a engine, verifica a biblioteca e testa ambos os projetos em uma pasta independente. Em Distribuicao ficam AsteriaSDK.zip, Orion.exe, uma captura e os hashes. Entregue só o ZIP ao desenvolvedor do jogo.
+
 ## Compilar
 
 No Windows com PowerShell 7 e o compilador do .NET Framework 4.x de 64 bits instalado, execute na raiz do repositório:
