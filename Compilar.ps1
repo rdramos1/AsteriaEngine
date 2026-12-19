@@ -1,0 +1,33 @@
+param([switch]$SomenteCompilar)
+$ErrorActionPreference='Stop'
+Set-Location $PSScriptRoot
+$v=(Get-Content VERSION -Raw).Trim()
+if($v -notmatch '^\d+\.\d+(?:\.\d+)?$'){throw 'Use MAIOR.MENOR ou MAIOR.MENOR.CORREÇÃO em VERSION.'}
+$build=New-Item -ItemType Directory -Force "build\$v"
+$assembly=if($v.Split(".").Count -eq 2){"$v.0.0"}else{"$v.0"}
+$files=foreach($file in Get-ChildItem src\*.cs){
+ $target=Join-Path $build.FullName $file.Name
+ (Get-Content $file.FullName -Encoding UTF8 -Raw).Replace('@VERSION@.0',$assembly).Replace('@VERSION@',$v)|Set-Content $target -Encoding UTF8
+ $target
+}
+foreach($file in Get-ChildItem docs\*.md){
+ (Get-Content $file.FullName -Encoding UTF8 -Raw).Replace('@VERSION@.0',$assembly).Replace('@VERSION@',$v)|Set-Content (Join-Path $build.FullName $file.Name) -Encoding UTF8
+}
+Copy-Item tools\Icone.ps1 $build.FullName -Force
+& "$build\Icone.ps1"
+Push-Location $build.FullName
+try{
+ & "$env:windir\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /target:winexe /nologo /optimize+ /out:AsteriaEngine.exe /reference:System.Windows.Forms.dll /reference:System.Drawing.dll /win32icon:Asteria.ico /resource:API.md,Asteria.API.md /resource:Manual.md,Asteria.Manual.md /reference:Microsoft.CSharp.dll @files
+ if($LASTEXITCODE){throw 'Erro C#'}
+}finally{Pop-Location}
+if(!$SomenteCompilar){
+ foreach($fixture in "tests\compat","tests\legado.ely"){if(Test-Path $fixture){Copy-Item $fixture $build.FullName -Recurse -Force}}
+ $run=New-Item -ItemType Directory -Path (Join-Path $build.FullName ([datetime]::UtcNow.ToString('yyyyMMdd-HHmmssfff')))
+ $p=Start-Process "$build\AsteriaEngine.exe" -ArgumentList '--teste' -WorkingDirectory $run.FullName -PassThru -Wait -WindowStyle Hidden
+ if($p.ExitCode){Get-Content "$run\erro.txt" -ErrorAction SilentlyContinue;throw "Falha em $run"}
+ $log=Get-ChildItem "$run\*\testes.log"|Select-Object -First 1
+ if(!$log -or (Get-Content $log.FullName -Tail 1) -notmatch 'código 0'){throw 'Registro de teste incompleto'}
+ Write-Output ("Verificações aprovadas em "+$log.FullName+" = "+(Select-String -Path $log.FullName -Pattern 'OK •').Count)
+}
+Copy-Item "$build\AsteriaEngine.exe" . -Force
+Write-Output "Astéria Engine $v"

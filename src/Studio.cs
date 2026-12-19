@@ -1,0 +1,485 @@
+using System;
+using System.IO;
+using System.Linq;
+using System.Drawing;
+using System.Drawing.Drawing2D;
+using System.Windows.Forms;
+using System.Collections.Generic;
+using System.Media;
+using System.ComponentModel;
+
+class Surface:Panel {
+ public Surface(){DoubleBuffered=true;ResizeRedraw=true;SetStyle(ControlStyles.Selectable,true);TabStop=false;}
+ protected override bool IsInputKey(Keys data){
+  if(Focused&&CaptureNavigation&&(data&Keys.Alt)==Keys.None){
+   switch(data&Keys.KeyCode){
+    case Keys.Tab:case Keys.Enter:case Keys.Up:case Keys.Down:case Keys.Left:case Keys.Right:case Keys.Space:return true;
+   }
+  }
+  return base.IsInputKey(data);
+ }
+ internal bool CaptureNavigation;
+}
+partial class Studio:Form {
+ static bool testing;
+ static string evidenceDir;
+ protected override bool ShowWithoutActivation { get { return testing; } }
+ static void Evidence(string text){
+  if(!testing||evidenceDir==null)return;
+  File.AppendAllText(Path.Combine(evidenceDir,"testes.log"),DateTime.UtcNow.ToString("o")+" "+text+Environment.NewLine);
+ }
+ static void Expect(bool ok,string expectation){
+  if(!ok)throw new InvalidOperationException("Teste falhou • "+expectation);
+  Evidence("OK • "+expectation);
+ }
+ readonly Color ink=Color.FromArgb(19,20,25),panel=Color.FromArgb(32,33,41),tile=Color.FromArgb(47,49,60),mint=Color.FromArgb(186,165,255);
+ Project p;
+ Scene scene{get{return p.Scenes[p.Active];}}
+ Item pick,player;
+ List<Item> run;
+ string path;
+ bool dirty,busy,drag;
+ Point offset;
+ int score,total,completed;
+ string result="";
+ readonly Panel left=new Panel(),right=new Panel(),top=new Panel(),bottom=new Panel();
+ readonly Surface view=new Surface();
+ readonly ListBox objects=new ListBox();
+ readonly ComboBox scenes=new GraphiteCombo(),sound=new GraphiteCombo();
+ 
+ readonly PictureBox preview=new PictureBox();
+ readonly Label note=new Label(),heading=new Label();
+ readonly Timer timer=new Timer{Interval=16};
+ readonly HashSet<Keys> keys=new HashSet<Keys>();
+
+ Button test,grid;
+ bool snap;
+
+ T Put<T>(Control parent,T c,int x,int y,int w,int h) where T:Control{
+  c.SetBounds(x,y,w,h);c.BackColor=panel;c.ForeColor=Color.WhiteSmoke;
+  parent.Controls.Add(c);return c;
+ }
+ Label Title(Control parent,string text,int x,int y,int w){
+  return Put(parent,new Label{Text=text,TextAlign=ContentAlignment.MiddleLeft,Font=new Font("Segoe UI",9,FontStyle.Bold)},x,y,w,27);
+ }
+ Button Btn(Control parent,string text,int x,int y,int width,Action action,bool accent=false){
+  var b=Put(parent,new SoftButton{Text=text,FlatStyle=FlatStyle.Flat,Cursor=Cursors.Hand},x,y,width,32);
+  b.FlatAppearance.BorderSize=0;b.BackColor=accent?mint:tile;if(accent)b.ForeColor=ink;
+  b.Click+=(s,e)=>Safe(action);return b;
+ }
+ void Safe(Action a){try{a();}catch(Exception e){if(testing)throw;MessageBox.Show(this,e.GetBaseException().Message,"Astéria Engine @VERSION@");}}
+ void Message(string text){
+  note.Text="    "+text;
+  if(drag||origin!=null)return;
+  if(output.TextLength>6000)output.Clear();
+  output.AppendText("› "+text+Environment.NewLine);output.SelectionStart=output.TextLength;output.ScrollToCaret();
+ }
+ void Changed(){Track();Caption();view.Invalidate();}
+ void Caption(){projectTitle.Text=(path==null?"Sem título":Path.GetFileName(path))+(dirty?"   ●":"");Text="Astéria Engine @VERSION@";}
+ void InitList(ListControl c){
+  c.BackColor=ink;
+  var l=c as ListBox;
+  if(l!=null){l.IntegralHeight=false;l.BorderStyle=BorderStyle.None;l.ItemHeight=24;StyleList(l);}
+  else {((ComboBox)c).DropDownStyle=ComboBoxStyle.DropDownList;StyleCombo((ComboBox)c);}
+ }
+ Studio(System.Reflection.Assembly playerBundle=null){
+  bundle=playerBundle;
+  AutoScaleMode=AutoScaleMode.None;Font=Face(9.5f);BackColor=ink;
+  MinimumSize=new Size(1080,704);WindowState=FormWindowState.Maximized;KeyPreview=true;
+  Put(this,top,0,0,1200,58);Put(this,left,0,64,226,610);Put(this,right,950,64,258,610);
+  Put(this,bottom,0,680,1200,30);Put(bottom,note,0,0,1180,30);note.TextAlign=ContentAlignment.MiddleLeft;
+  Put(this,view,234,116,700,540);view.BackColor=ink;
+  SetupChrome();SetupLibrary();InitHistory();
+  scenes.SelectedIndexChanged+=(s,e)=>{if(!busy&&scenes.SelectedIndex>=0){ExitPaint();p.Active=scenes.SelectedIndex;ResetView();RefreshScene(scene.Items.LastOrDefault());Changed();}};
+  SetupInspector();
+  SetupFields();SetupCollision();SetupCamera();SetupActions();
+
+  sound.SelectedIndexChanged+=(s,e)=>{if(!busy&&pick!=null){pick.Sound=p.Assets.IndexOf(sound.SelectedItem as Asset);Changed();}};
+  view.Paint+=(s,e)=>PaintMeasured(e.Graphics);
+  view.MouseDown+=Down;view.MouseMove+=MoveObject;view.MouseUp+=(s,e)=>EndDrag();
+  view.MouseCaptureChanged+=(s,e)=>{if(!view.Capture){EndStroke();drag=false;panning=false;rotating=false;origin=null;FlushEdit();}};
+  view.DoubleClick+=(s,e)=>{if(!Painting&&!rotating&&origin==null&&run==null&&!RotateHit(view.PointToClient(Cursor.Position))){EndDrag();Safe(ProgramObject);}};
+  Resize+=(s,e)=>Arrange();Shown+=(s,e)=>Arrange();
+  timer.Tick+=(s,e)=>Step();
+  Deactivate+=(s,e)=>ClearControls();
+  KeyUp+=(s,e)=>keys.Remove(e.KeyCode);
+  KeyDown+=(s,e)=>{
+   if(DebugKey(e.KeyData)){e.SuppressKeyPress=true;return;}
+   if(Shortcut(e)){e.SuppressKeyPress=true;return;}
+   if(bundle!=null&&(e.KeyCode==Keys.Escape||e.KeyCode==Keys.F5)){
+    e.Handled=true;if(e.KeyCode==Keys.Escape)Close();else if(run!=null){Toggle();Toggle();if(run==null)Close();}return;
+   }
+   if(e.KeyCode==Keys.F5||e.KeyCode==Keys.Escape&&run!=null){Toggle();e.Handled=true;return;}
+   if(run!=null){PushKey(e.KeyCode);e.Handled=true;}
+   else if(e.Control&&e.KeyCode==Keys.S){Safe(()=>Save(false));e.SuppressKeyPress=true;}
+  };
+  Disposed+=(s,e)=>{gameText.Dispose();gameHeadline.Dispose();mixer.Dispose();};
+  FormClosing+=(s,e)=>{if(run!=null)Toggle();e.Cancel=!Confirm();};
+  SetProject(testing?Project.ClassicFixture():Project.Example(),null);if(!testing)SelectCrystal();
+ }
+ void Arrange(){
+  if(bundle!=null)return;
+  int w=ClientSize.Width,h=ClientSize.Height;
+  if(w<950||h<580)return;
+  int side=230,iw=290,cw=w-side-iw-16;
+  top.Width=w;test.Left=w-156;publish.Left=w-322;projectTitle.SetBounds(660,12,Math.Max(1,w-998),32);projectTitle.Visible=w>1110;
+  bottom.SetBounds(0,h-28,w,28);note.Width=w-206;heading.Left=w-195;
+  int height=h-94;
+  left.SetBounds(0,61,side,height);right.SetBounds(w-iw,61,iw,height);
+  int extra=(height-610)*60/100;
+  objects.SetBounds(6,40,side-12,Math.Max(5,(182+extra)/26)*26);
+  foreach(Control c in left.Controls)if(c is Button)c.Top=objects.Bottom+6;
+  shelf.SetBounds(0,objects.Bottom+48,side,height-objects.Bottom-48);
+  tree.Height=shelf.Height-123;
+  foreach(Control c in shelf.Controls)if(c is Button&&c.Top>100)c.Top=shelf.Height-37;
+  int extraList=Math.Max(-30,height-610);
+  attached.Height=height<666?64:height<780?96:128;
+  foreach(Control c in right.Controls)if(c is Button&&c.Top>465)c.Top=attached.Bottom+9;
+  logTitle.Top=attached.Bottom+49;output.Top=logTitle.Bottom+4;
+  output.Height=Math.Max(1,height-output.Top-12);logTitle.Visible=output.Visible=output.Height>=38;
+  int x=side+8;
+  bar.SetBounds(x,61,cw,46);focus.Left=cw-48;grid.Left=cw-137;
+  scaleInfo.Visible=cw>655;scaleInfo.Left=cw-277;LayoutMaps();
+  dock.Visible=!large;dock.SetBounds(x,h-183,cw,150);
+  prev.Left=cw-83;next.Left=cw-43;cards.Width=cw-16;LayoutAssets();
+  view.SetBounds(x,110,cw,h-110-(large?34:187));
+  if(p!=null)Dimensions();
+ }
+ void SetProject(Project project,string file){
+  StopAudio();busy=true;preview.Image=null;
+  if(p!=null)foreach(var a in p.Assets)if(a.Image!=null)a.Image.Dispose();
+  p=project;path=file;dirty=false;mixer.Levels=p.Mixer.Copy();
+  ExitPaint();
+  if(!historyJump)ResetView();
+  sound.Items.Clear();sound.Items.Add("Sem áudio");
+  foreach(var a in p.Assets)if(a.Audio)sound.Items.Add(a);
+  RefreshTree("");
+  RefreshScenes();NewDocument();Caption();
+  if(p.Scenes.Any(sc=>sc.Items.Any(o=>!string.IsNullOrWhiteSpace(o.Script))))Message("Projeto antigo • scripts simplificados preservados como texto inativo. Vincule C# e salve uma cópia.");
+  else Message("Arraste o círculo para girar e os cantos para redimensionar. Duplo clique para programar.    •    F5  Executar    •    Ctrl+S  Salvar");
+ }
+ void RefreshScenes(){
+  busy=true;scenes.Items.Clear();foreach(var s in p.Scenes)scenes.Items.Add(s);
+  scenes.SelectedIndex=p.Active;busy=false;
+  RefreshScene(scene.Items.LastOrDefault());
+ }
+ void RefreshScene(Item item){
+  Dimensions();busy=true;count.Text=scene.Items.Count.ToString();objects.Items.Clear();
+  foreach(var o in scene.Items.OrderBy(v=>v.Camada).Reverse())objects.Items.Add(o);
+  busy=false;SelectItem(item);
+ }
+ void SelectItem(Item o){
+  busy=true;pick=o;objects.SelectedItem=o;Sync();
+  code.Enabled=sound.Enabled=o!=null;
+  Bindings();
+  sound.SelectedIndex=o==null||o.Sound<0?0:sound.Items.IndexOf(p.Assets[o.Sound]);
+  busy=false;view.Invalidate();
+ }
+ bool Confirm(){
+  if(!dirty)return true;
+  var answer=MessageBox.Show(this,"Salvar as alterações antes de continuar?","Projeto alterado",MessageBoxButtons.YesNoCancel);
+  if(answer==DialogResult.No)return true;
+  if(answer==DialogResult.Yes)Safe(()=>Save(false));
+  return !dirty;
+ }
+ void Replace(bool example){
+  if(!Confirm())return;
+  var project=example?Project.Example():new Project();
+  if(!example){var first=new Scene{Name="Cena 1"};if(!Configure(first,true))return;project.Scenes.Add(first);}
+  SetProject(project,null);
+ }
+ const string filter="Projeto Astéria (*.ely)|*.ely";
+ void Open(){
+  if(!Confirm())return;
+  using(var d=new OpenFileDialog{Filter=filter})
+   if(d.ShowDialog()==DialogResult.OK)SetProject(Project.Load(d.FileName),d.FileName);
+ }
+ void Save(bool ask){
+  if(inputs.Any(t=>t.Focused))Commit(Array.FindIndex(inputs,t=>t.Focused));
+  string dest=path;
+  if(ask||path==null)using(var d=new SaveFileDialog{Filter=filter,DefaultExt="ely",FileName="Meu jogo.ely"}){
+   if(d.ShowDialog()!=DialogResult.OK)return;dest=d.FileName;
+  }
+  ManualSave(dest);
+ }
+ void NewScene(){
+  var target=new Scene{Name="Cena "+(p.Scenes.Count+1)};
+  if(!Configure(target,false))return;
+  ExitPaint();p.Active=p.Scenes.Count;p.Scenes.Add(target);ResetView();RefreshScenes();Changed();
+ }
+ void Rename(){if(Configure(scene,false)){ResetView();RefreshScenes();Changed();}}
+ void ImportFile(string file){
+  if(Path.GetExtension(file).ToLowerInvariant()==".cs"){AddSource(Path.GetFileName(file),File.ReadAllText(file),Folder());return;}
+  string filename=Path.GetFileName(file);
+  if(p.Library().Any(r=>Project.DirOf(r)==Folder()&&String.Equals(Project.FileNameOf(r),filename,StringComparison.OrdinalIgnoreCase))){
+   int n=2;string stem=Path.GetFileNameWithoutExtension(filename),ext=Path.GetExtension(filename);
+   while(p.Library().Any(r=>Project.DirOf(r)==Folder()&&String.Equals(Project.FileNameOf(r),filename,StringComparison.OrdinalIgnoreCase)))
+    filename=stem+" ("+(n++)+")"+ext;
+  }
+  var a=p.Add(filename,File.ReadAllBytes(file),Path.GetExtension(file).ToLowerInvariant()==".wav");
+  a.Folder=Folder();if(a.Audio)sound.Items.Add(a);RefreshTree(a);Changed();
+ }
+ void Import(){
+  using(var d=new OpenFileDialog{Multiselect=true,Filter="Recursos e C#|*.cs;*.png;*.jpg;*.jpeg;*.bmp;*.gif;*.wav"}){
+   if(d.ShowDialog()!=DialogResult.OK)return;
+   BeginBatch("Importar recursos");try{foreach(var f in d.FileNames)Safe(()=>ImportFile(f));}finally{EndBatch();}
+   Message("Duplo clique para inserir imagem ou ouvir som. Escolha o áudio no painel de propriedades.");
+  }
+ }
+ void Insert(){
+  if(Resource() is Source){Edit((Source)Resource());return;}
+  if(Resource() is Prefab){InsertAt(Resource(),new Point(W/2,H/2));return;}
+  int i=p.Assets.IndexOf(Resource() as Asset);if(i<0)return;
+  var a=p.Assets[i];if(a.Audio){Play(i);return;}
+  float k=Math.Min(1,Math.Min((float)W/a.Image.Width,(float)H/a.Image.Height));
+  RefreshScene(p.Place(i,W/2,H/2,Math.Max(1,(int)(a.Image.Width*k)),Math.Max(1,(int)(a.Image.Height*k)),1,null));Changed();
+ }
+ void Duplicate(){
+  if(pick==null)return;var o=pick.NewInstance();o.X=Math.Min(W,o.X+20);o.Y=Math.Min(H,o.Y+20);scene.Items.Add(o);RefreshScene(o);Changed();
+ }
+ void Remove(){if(pick!=null){scene.Items.Remove(pick);RefreshScene(null);Changed();}}
+ void StopAudio(){mixer.Stop();}
+ void Play(int id){
+  if(id<0||id>=p.Assets.Count||!p.Assets[id].Audio){Message("Selecione um WAV.");return;}
+  mixer.Play(p.Assets[id],Asteria.AudioChannel.Effects,1,false,0,testing);
+ }
+ float Zoom{get{return Viewport().K;}}
+ Point Local(Point pt){return Point.Round(Viewport().World(pt));}
+ void Draw(Graphics g){
+  if(p==null)return;
+  DrawWorld(g);
+  if(run==null){
+   PreviewCamera(g);if(Painting){PaintOverlay(g);return;}
+   if(snap)using(var pen=new Pen(Color.FromArgb(50,255,255,255))){
+    for(int i=0;i<W;i+=20)g.DrawLine(pen,i,0,i,H);
+    for(int i=0;i<H;i+=20)g.DrawLine(pen,0,i,W,i);
+   }
+   if(CanMoveSelection()){
+    Outline(g);g.TranslateTransform(pick.X,pick.Y);g.RotateTransform(pick.Grau);
+    float x=pick.Largura/2f,y=pick.Altura/2f;
+    using(var pen=new Pen(mint,2/Zoom))g.DrawRectangle(pen,-x,-y,2*x,2*y);
+    g.ResetClip();DrawHandles(g,y);float r=5/Zoom;
+    foreach(int i in new[]{-1,1})foreach(int j in new[]{-1,1}){
+     g.FillRectangle(Brushes.MidnightBlue,x*i-r-1,y*j-r-1,2*r+2,2*r+2);
+     g.FillRectangle(Brushes.White,x*i-r,y*j-r,2*r,2*r);
+    }
+   }
+  }else{
+   g.ResetTransform();g.ResetClip();
+   DrawHud(g);
+  }
+ }
+ bool Hit(Item o,Point q){
+  double a=-o.Grau*Math.PI/180,x=q.X-o.X,y=q.Y-o.Y;
+  return Math.Abs(x*Math.Cos(a)-y*Math.Sin(a))<=o.Largura/2.0&&Math.Abs(x*Math.Sin(a)+y*Math.Cos(a))<=o.Altura/2.0;
+ }
+ void Down(object sender,MouseEventArgs e){
+  if(bundle!=null||run!=null)return;
+  if(PanStart(e)||PaintStart(e))return;
+  if(e.Button==MouseButtons.Left&&RotateHit(e.Location)){
+   initial=Angle(e.Location);baseAngle=pick.Grau;rotating=true;drag=false;if(!testing)view.Capture=true;return;
+  }
+  if(e.Button==MouseButtons.Left&&HandleAt(e.Location)){
+   startMouse=e.Location;origin=pick.Copy();if(!testing)view.Capture=true;drag=false;return;
+  }
+  var q=Local(e.Location);
+  var o=scene.Items.OrderBy(a=>a.Camada).LastOrDefault(a=>Selectable(a)&&Hit(a,q));
+  SelectItem(o);RememberSelection();drag=o!=null&&e.Button==MouseButtons.Left;
+  if(drag)offset=new Point(q.X-o.X,q.Y-o.Y);
+ }
+ void MoveObject(object sender,MouseEventArgs e){
+  if(PanMove(e)||PaintMove(e))return;
+  if(rotating&&pick!=null&&e.Button==MouseButtons.Left){
+   pick.Grau=((baseAngle+(int)Math.Round(Angle(e.Location)-initial))%360+360)%360;
+   Sync();Changed();note.Text="    Rotação    "+pick.Grau+"°";return;
+  }
+  if(RotateHit(e.Location)){view.Cursor=Cursors.Hand;return;}
+  if(origin!=null&&e.Button==MouseButtons.Left){ResizeObject(e.Location);return;}
+  view.Cursor=HandleAt(e.Location)?(sx==sy?Cursors.SizeNWSE:Cursors.SizeNESW):Cursors.Default;
+  if(!drag||pick==null||e.Button!=MouseButtons.Left||run!=null)return;
+  var pt=Local(e.Location);int step=snap?20:1;
+  pick.X=Math.Max(0,Math.Min(W,(int)Math.Round((pt.X-offset.X)/(double)step)*step));
+  pick.Y=Math.Max(0,Math.Min(H,(int)Math.Round((pt.Y-offset.Y)/(double)step)*step));
+  Sync();Message(pick.Nome+"    •    X "+pick.X+"    Y "+pick.Y+"    •    Camada "+pick.Camada);Changed();
+ }
+ void Toggle(){
+  if(run==null&&inputs.Any(t=>t.Focused))Commit(Array.FindIndex(inputs,t=>t.Focused));
+  ExitPaint();bool start=run==null;ClearControls();StopAudio();EndDrag();
+  if(start){
+   if(!Trust(scene))return;
+   try{EnterScene(scene);}catch(Exception e){if(testing)throw;StopScripts();run=null;pending=running=null;Dimensions();MessageBox.Show(this,e.GetBaseException().Message,"C# • Erro ao iniciar");return;}
+  }
+  foreach(Control c in Controls)if(c!=top&&c!=bottom&&c!=view)c.Enabled=!start;
+  foreach(Control c in top.Controls)if(c!=test)c.Enabled=!start;
+  ShowHistory();
+  test.Text=start?"■   Parar    Esc":"▶   Executar    F5";
+  view.CaptureNavigation=start;
+  if(start){
+   view.Focus();timer.Start();
+  }else{timer.Stop();StopScripts();run=null;running=pending=null;ShowHistory();Dimensions();Message("Modo de edição. A cena original foi preservada.");}
+  view.Invalidate();
+ }
+ protected override bool ProcessCmdKey(ref Message msg,Keys key){
+  if(run!=null&&(key&Keys.Alt)==0){
+   var code=key&Keys.KeyCode;
+   if(code==Keys.Space||code==Keys.Left||code==Keys.Right||code==Keys.Up||code==Keys.Down||code==Keys.Tab||code==Keys.Enter){
+    PushKey(code);return true;
+   }
+  }
+  return base.ProcessCmdKey(ref msg,key);
+ }
+
+ int Held(Keys a,Keys b){return keys.Contains(a)||keys.Contains(b)?1:0;}
+ void Step(){if(!paused)StepOnce(false);}
+ void StepOnce(bool single){
+  if(result!=""||run==null)return;
+  double elapsed=single?1.0/60:clock.Elapsed.TotalSeconds;
+  lastElapsed=elapsed*1000;
+  avgDt=avgDt==0?elapsed:.9*avgDt+.1*elapsed;frameNumber++;
+  float dt=Math.Min(.05f,(float)elapsed);clock.Restart();
+  long tickStart=System.Diagnostics.Stopwatch.GetTimestamp();
+  try{
+   if(pending==null)Motion(dt);
+   lastLogic=1000.0*(System.Diagnostics.Stopwatch.GetTimestamp()-tickStart)/System.Diagnostics.Stopwatch.Frequency;
+   if(pending!=null){Transition();return;}
+  }catch(Exception e){if(testing)throw;Toggle();MessageBox.Show(this,e.Message,"Erro em C#");if(bundle!=null)Close();return;}
+  if(player!=null)foreach(var o in run.ToArray()){
+   if(!Touch(player,o))continue;
+   if(o.Legacy("Coleta")||o.Legacy("Perigo")){
+    if(o.Sound>=0)Safe(()=>Play(o.Sound));
+    if(o.Legacy("Perigo")){result="Fim de jogo   •   Esc para sair";break;}
+    run.Remove(o);score++;completed++;
+   }
+  }
+  if(result==""&&hud.AutomaticVictory&&total>0&&completed==total)result=hud.WinText??"Você venceu!";
+  view.Invalidate();
+ }
+ void HelpEditor(){
+  MessageBox.Show(this,"Importe imagens ou WAV PCM. Duplo clique na imagem insere uma cópia. Arraste os cantos para redimensionar e o círculo para girar. Use Colisível e Colisor no inspetor. Defina dimensões em Cena… ou +. Crie uma pasta no Projeto e use + Script C#. No Inspetor, selecione o script e clique em Vincular. Edite em Campos ou Editar. F5 solicita autorização antes de executar C#. Camadas maiores aparecem na frente.\n\nUse Componentes para configurar movimento e corpo físico. Em Cena, ajuste câmera e gravidade. Durante o teste use F6 para pausar, F7 para avançar um quadro, F8 para métricas F9 para o console e F10 para inspecionar objetos.\n\nF5 testa a cena. Esc retorna. Ctrl+S salva todas as cenas e recursos num arquivo .ely.","Guia rápido");
+ }
+ int Verify(string dir){
+  Evidence("Início da regressão gráfica");
+  WindowState=FormWindowState.Normal;Opacity=0;ShowInTaskbar=false;StartPosition=FormStartPosition.Manual;Location=new Point(-30000,-30000);Show();
+  foreach(var size in new[]{new Size(1080,710),new Size(1620,980),new Size(1366,768)}){
+   Size=size;Arrange();using(var shot=new Bitmap(Width,Height)){DrawToBitmap(shot,new Rectangle(Point.Empty,Size));shot.Save(Path.Combine(dir,"ui"+size.Width+".png"));}
+  }
+  Evidence("Renderizações 1080×710, 1620×980, 1366×768 concluídas");
+  var compiled=Build(p.Sources[0].Name,p.Sources[0].Text);
+  Expect(compiled.GetField("Speed")!=null&&compiled.GetField("Turn")!=null,"Compilar e inspecionar campos do veleiro");
+  pick.Components[0].Fields.Add(new Setting{Name="Speed",Value="321"});
+  pick.Components[0].Fields.Clear();
+  this.inputs[3].Text="123";Commit(3);if(pick.Largura!=123)return 40;
+  focus.PerformClick();if(dock.Visible)return 41;focus.PerformClick();if(!dock.Visible)return 42;
+  VerifyCompiler(dir);VerifyReference(dir);VerifyMeasurements(dir);VerifyTileSeams();VerifyGardens(dir);VerifySpawning(dir);VerifyRuntimeView(dir);VerifyCompatibility(dir);VerifyLevelTools(dir);VerifyCodeTools();VerifyTimeline();VerifyRoute(dir);VerifyLinks(dir);VerifyDebug();VerifyPhysics(dir);VerifyActions(dir);VerifyCameraPanel(dir);VerifyAudio();VerifyCrystal(dir);VerifyHistory(dir);VerifyResources(dir);VerifyCamera(dir);VerifyAnimation(dir);VerifyTiles(dir);
+  int check5=VerifyFive(dir);if(check5!=0)return check5;
+  Evidence("OK • @VERSION@ rotação, bloqueio, gatilho, dimensões, transição e dois jogos empacotados");
+  SetProject(Project.ClassicFixture(),null);
+  var oldFile=Path.Combine(Application.StartupPath,"legado.ely");
+  if(File.Exists(oldFile)){
+   var old=Project.Load(oldFile);
+   if(old.Scenes.Count!=2||old.Scenes[0].Items.Any(o=>!string.IsNullOrEmpty(o.Script)))return 8;
+  }
+  foreach(int angle in new[]{0,37,90})foreach(int u in new[]{-1,1})foreach(int v in new[]{-1,1}){
+   pick.X=340;pick.Y=250;pick.Grau=angle;pick.Largura=88;pick.Altura=88;
+   var fixedPoint=Corner(pick,-u,-v);var handle=ScreenPoint(Corner(pick,u,v));
+   Down(view,new MouseEventArgs(MouseButtons.Left,1,handle.X,handle.Y,0));
+   if(origin==null)return 9;
+   double a=angle*Math.PI/180;
+   int dx=(int)Math.Round(Zoom*(u*44*Math.Cos(a)-v*24*Math.Sin(a)));
+   int dy=(int)Math.Round(Zoom*(u*44*Math.Sin(a)+v*24*Math.Cos(a)));
+   MoveObject(view,new MouseEventArgs(MouseButtons.Left,1,handle.X+dx,handle.Y+dy,0));
+   EndDrag();
+   var after=Corner(pick,-u,-v);
+   if(Math.Abs(after.X-fixedPoint.X)>1||Math.Abs(after.Y-fixedPoint.Y)>1||Math.Abs(pick.Largura-132)>1||Math.Abs(pick.Altura-112)>1)return 10;
+  }
+  var shrink=ScreenPoint(Corner(pick,1,1));
+  Down(view,new MouseEventArgs(MouseButtons.Left,1,shrink.X,shrink.Y,0));
+  MoveObject(view,new MouseEventArgs(MouseButtons.Left,1,shrink.X+15,shrink.Y-20,0));
+  EndDrag();
+  if(pick.Largura>=120||pick.Altura>=105)return 16;
+  int width=pick.Largura,height=pick.Altura;
+  int cs=VerifyScripts(dir,width,height);if(cs!=0)return cs;
+  Evidence("OK • edição de alças, pastas, diagnósticos e C# legado");
+  SetProject(Project.ClassicFixture(),null);
+  string png=Path.Combine(dir,"teste.png"),wav=Path.Combine(dir,"teste.wav"),file=Path.Combine(dir,"teste.ely");
+  File.WriteAllBytes(png,p.Assets[2].Data);File.WriteAllBytes(wav,p.Assets[5].Data);
+  ImportFile(png);Insert();pick.Camada=9;
+  Down(view,new MouseEventArgs(MouseButtons.Left,1,view.Width/2,view.Height/2,0));
+  MoveObject(view,new MouseEventArgs(MouseButtons.Left,1,view.Width/2+45,view.Height/2,0));
+  if(pick.X<=480)return 7;
+  drag=false;pick.X=333;pick.Camada=7;ImportFile(wav);sound.SelectedIndex=2;
+  if(pick.Sound!=7)return 1;
+  p.Scenes.Add(new Scene{Name="Outra cena"});p.Active=1;p.Place(6,30,50,60,60,1,"Jogador");
+  p.Save(file);p.Save(file);File.Delete(png);File.Delete(wav);
+  SetProject(Project.Load(file),file);
+  if(p.Active!=1||p.Assets[6].Image.Width!=128||!p.Assets[7].Audio)return 2;
+  using(var check=new SoundPlayer(new MemoryStream(p.Assets[7].Data)))check.Load();
+  scenes.SelectedIndex=0;
+  if(pick.X!=333||pick.Camada!=7||pick.Sound!=7)return 3;
+  using(var bmp=new Bitmap(view.Width,view.Height))using(var g=Graphics.FromImage(bmp)){
+   Draw(g);if(bmp.GetPixel(view.Width/2,view.Height/2).ToArgb()==ink.ToArgb())return 4;
+  }
+  scenes.SelectedIndex=1;Toggle();keys.Add(Keys.D);Step();if(player.X!=34)return 5;
+  Toggle();if(scene.Items[0].X!=30)return 6;
+  Evidence("OK • importação de imagem e áudio, reabertura sem originais e isolamento da simulação");
+  return 0;
+ }
+ [STAThread] static int Main(string[] args){
+  Application.EnableVisualStyles();
+  try{
+   testing=args.Length>0&&(args[0]=="--teste"||args[0]=="--medir"||args[0]=="--estabilidade"||args[0]=="--filtros"||args[0]=="--oficina"||args[0]=="--travessias"||args[0]=="--saltos");
+   if(testing)evidenceDir=Directory.CreateDirectory(Path.Combine(Environment.CurrentDirectory,Guid.NewGuid().ToString("N"))).FullName;
+   using(var s=new Studio()){
+    if(testing){
+     int status=(args[0]=="--travessias"||args[0]=="--saltos")?s.ShipLab(evidenceDir,args.Length==2?Math.Max(1,Math.Min(4096,int.Parse(args[1]))):1,args[0]=="--saltos"):args[0]=="--oficina"?s.WorkshopTest(evidenceDir,args.Length==2?Math.Max(1,Math.Min(1000,int.Parse(args[1]))):1):args[0]=="--filtros"?s.MeasureScale(evidenceDir):args[0]=="--estabilidade"?s.Endurance(evidenceDir,args.Length==2?Math.Max(1,Math.Min(10000,int.Parse(args[1]))):1):args[0]=="--medir"?s.MeasureScenes(evidenceDir):s.Verify(evidenceDir);
+     Evidence("Fim • código "+status);
+     return status;
+    }
+    if(args.Length==1&&args[0]=="--captura")s.Shown+=(sender,ev)=>s.BeginInvoke(new Action(()=>{
+     using(var shot=new Bitmap(s.Width,s.Height)){s.DrawToBitmap(shot,new Rectangle(Point.Empty,s.Size));shot.Save(Path.Combine(Environment.CurrentDirectory,"Asteria-@VERSION@-Cristal.png"));}
+    }));
+    Application.Run(s);
+   }
+   return 0;
+  }catch(Exception e){if(testing){Evidence("ERRO • "+e);File.WriteAllText("erro.txt",e.ToString());}else MessageBox.Show(e.Message);return 99;}
+ }
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
