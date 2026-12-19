@@ -146,7 +146,7 @@ class Program {
   using(var stream=game.GetManifestResourceStream("Game.xml.gz")){
    Project project;
    using(var gzip=new System.IO.Compression.GZipStream(stream,System.IO.Compression.CompressionMode.Decompress))project=Project.Deserialize(gzip);
-   project.DecodeAll();
+   project.StreamImages();
    return project;
   }
  }

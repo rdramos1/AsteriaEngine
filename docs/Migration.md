@@ -2,6 +2,10 @@
 
 Save a separate copy of each project before editing. The .ely XML serializer keeps the earlier element keys so existing geometry, object names and layers load without destructive conversion. The editor does not translate user-defined object names, asset paths, project text or source files.
 
+## Preview runtime changes
+
+Rebuild external games against the matching runtime. Asset.Image is now a property to support on-demand decoding. A streamed bitmap can be evicted after another request. Use Project.Load for editable projects or Project.LoadForPlay for streaming. Save a copy before opening newer authoring features in older builds. Legacy .ely snapshots cannot preserve fields unknown to older editors.
+
 ## Item members
 
 | Earlier C# | Current C# | Meaning |

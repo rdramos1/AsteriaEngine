@@ -17,13 +17,14 @@ $files=foreach($file in Get-ChildItem src\*.cs){
 foreach($file in Get-ChildItem docs\*.md){
  (Get-Content $file.FullName -Encoding UTF8 -Raw).Replace('@VERSION@.0',$assembly).Replace('@VERSION@',$v)|Set-Content (Join-Path $build.FullName $file.Name) -Encoding UTF8
 }
+Copy-Item sdk\OcclusionFade.cs "$build\Fade.txt" -Force
 Copy-Item tools\Icon.ps1 $build.FullName -Force
 & "$build\Icon.ps1"
 Push-Location $build.FullName
 try{
  & "$env:windir\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /target:library /nologo /optimize+ /out:Asteria.Runtime.dll /reference:System.Windows.Forms.dll /reference:System.Drawing.dll Core\*.cs
  if($LASTEXITCODE){throw 'Runtime build failed'}
- & "$env:windir\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /reference:Asteria.Runtime.dll /target:winexe /nologo /optimize+ /out:AsteriaEngine.exe /reference:System.Windows.Forms.dll /reference:System.Drawing.dll /win32icon:Asteria.ico /resource:API.md,Asteria.API.md /resource:Manual.md,Asteria.Manual.md /reference:Microsoft.CSharp.dll @files
+ & "$env:windir\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /reference:Asteria.Runtime.dll /target:winexe /nologo /optimize+ /out:AsteriaEngine.exe /reference:System.Windows.Forms.dll /reference:System.Drawing.dll /win32icon:Asteria.ico /resource:API.md,Asteria.API.md /resource:Manual.md,Asteria.Manual.md /resource:Fade.txt,Asteria.Fade.cs /reference:Microsoft.CSharp.dll @files
  if($LASTEXITCODE){throw 'C# build failed'}
 }finally{Pop-Location}
 if(!$BuildOnly){

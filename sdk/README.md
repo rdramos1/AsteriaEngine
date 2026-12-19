@@ -1,6 +1,6 @@
 # Astéria SDK • Windows C# games
 
-Read VERSION for the kit version. No engine source, editor or online feed is required. Use Windows x64, the .NET Framework 4.x compiler in Framework64 and PowerShell 7. Use C# 5 syntax. Game.csproj targets .NET Framework 4.0 for IDE integration. BuildGame.ps1 uses the installed compiler directly.
+Read VERSION for the kit version. No engine source, editor or online feed is required. Use Windows x64, the .NET Framework 4.x compiler in Framework64 and PowerShell 7. Use C# 5 for the default compiler. Optional InstallCompiler.ps1 downloads the pinned Microsoft Roslyn toolchain to the local user profile for newer language syntax. The target runtime stays .NET Framework. Game.csproj targets .NET Framework 4.0 for IDE integration. BuildGame.ps1 uses the installed compiler directly.
 
 ## Create an independent project
 
@@ -116,6 +116,14 @@ Use Signal in Start and set parameters in Update. Scripts receive runtime copies
 Choose Brushes beside Library. Select an image or prefab in the bottom picker and use + Free for unsnapped objects or + Grid for cells. Choose another image and + Variant. The top and middle pickers switch brushes and variants. Edit shows a live inspector over the scene. Brush exposes name, layer, spacing, scatter, cell size and Randomize. Variant exposes size, Weight (zero skips a choice), sprite-sheet coordinates for tiles, and collision. With Randomize off the middle picker determines the exact variant. Paint starts a stroke, right drag erases and Esc stops. One drag is one undo step. Free erasure affects only that brush on that layer. Grid mode paints into a matching layer and cell size. The original Tiles dialog and palette remain available.
 
 For each free variant drag a rectangle over its preview. A green box sets Solid and OverrideCollider. Uncheck Solid to disable the override box. Leave OverrideCollider off to preserve the original prefab shape. Changes affect future placements. Import OcclusionFade.cs and select it below the preview or attach it to a prefab. Set TargetName or TargetTag in Fields, or use the default Player. The upper visual region fades to FadedOpacity and restores on exit. UpperPercent and FadeSeconds are independent of the solid box. This example assumes axis-aligned art. Scripts receive ordinary Item.Opacity (0–100).
+
+## Dense scenes
+
+Project.LoadForPlay(path, 64) reads a folder manifest or legacy snapshot. It retains encoded resources, decoding images when first requested. The default budget is 64 MiB of decoded pixels plus an independent 64 MiB GPU texture budget. An oversized image may exceed the limit until the next request. Do not keep references to streamed bitmaps. The editor and Project.Load still eagerly validate images. Use the regular loader for editing and rebuild SDK code after the Asset.Image field-to-property change.
+
+Game2D.SpatialCulling defaults to true. A 256-pixel grid filters draw candidates in scenes with at least 384 objects. Large sprites and parallax layers stay eligible. RenderCandidates reports the broad-phase count. Culling does not suspend simulation. Movement checks still scan objects and heavy scripts or collisions can dominate frame time. The supported path is single-threaded drawing.
+
+The optional Lantern Grove example uses weighted vegetation brushes. WASD or arrows move the lantern. Click Speed to toggle movement speed. Walk behind the trees and compare their faded upper region to the solid trunk. In the editor choose Brushes → Edit, then drag on a variant preview. To generate the built-in example from a source build run the editor with --grove in a short, writable directory. It creates a unique output folder.
 
 ## Rendering
 

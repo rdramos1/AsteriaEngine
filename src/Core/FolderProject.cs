@@ -148,13 +148,14 @@ public sealed class FolderProject {
    }
   }
  }
- public static FolderProject Open(string file,out Project project){
+ public static FolderProject Open(string file,out Project project){return OpenForPlay(file,out project,0);}
+ internal static FolderProject OpenForPlay(string file,out Project project,int megabytes){
   var folder=new FolderProject(file);
   var header=Parse(folder.Read(folder.manifest)).DocumentElement;
   if(header.Name!=marker||header.GetAttribute("format")!="1")throw new InvalidDataException("Unsupported folder format.");
   var doc=Parse(folder.Read(settings));Split(doc,null,folder,null);
   using(var memory=new MemoryStream(utf8.GetBytes(doc.OuterXml)))project=Project.Deserialize(memory);
-  project.DecodeAll();
+  if(megabytes>0)project.StreamImages(megabytes);else project.DecodeAll();
   try{if(folder.Changed(false))throw new IOException("Project changed during import.");}
   catch{project.Release();throw;}
   return folder;

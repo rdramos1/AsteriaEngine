@@ -21,7 +21,9 @@ partial class Studio {
   libraryTab=Btn(dock,Ui.T("Library"),6,4,88,()=>ShowBrushes(false));
   brushTab=Btn(dock,Ui.T("Brushes"),98,4,86,()=>ShowBrushes(true));
   Put(dock,brushDock,6,40,540,108);brushDock.Visible=false;
-  Put(this,brushInspector,0,0,310,430);brushInspector.BackColor=panel;brushInspector.Visible=false;
+  Put(view,brushInspector,0,0,310,430);
+  brushSettings.ViewBackColor=ink;brushSettings.ViewForeColor=Color.WhiteSmoke;brushSettings.LineColor=tile;
+  brushSettings.PropertySort=PropertySort.Alphabetical;brushInspector.BackColor=panel;brushInspector.Visible=false;
   foreach(var box in new[]{presets,variants,resources,variantScripts}){box.DropDownStyle=ComboBoxStyle.DropDownList;StyleCombo(box);}
   Put(brushDock,presets,0,2,172,28);Put(brushDock,variants,0,39,172,28);
   Put(brushDock,resources,0,74,172,28);

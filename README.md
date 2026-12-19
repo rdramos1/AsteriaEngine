@@ -1,6 +1,6 @@
 # Astéria Engine
 
-Build Windows 2D games with C#, WinForms and GDI+. See [VERSION](VERSION) for the current release and [CHANGELOG](CHANGELOG.md) for changes. Keep **AsteriaEngine.exe** and **Asteria.Runtime.dll** together. Exported editor games embed the runtime.
+Build Windows 2D games with C#, WinForms, GDI+ and optional OpenGL. See [VERSION](VERSION) for the current preview and [CHANGELOG](CHANGELOG.md) for changes. Keep **AsteriaEngine.exe** and **Asteria.Runtime.dll** together. Exported editor games embed the runtime.
 
 ## Build and test
 
@@ -10,6 +10,8 @@ Use Windows x64, PowerShell 7 and the .NET Framework 4.x compiler in Framework64
 ./Build.ps1
 ./sdk/Package.ps1
 ```
+
+Use `./Build.ps1 -SideBySide` and `./sdk/Package.ps1 -SideBySide` to target Distribution/Editor while a root copy is running. Keep each version's runtime next to its executable. This preview does not update running sessions. Use the optional `./sdk/InstallCompiler.ps1` to add Roslyn per user. The graphics and Grove checks use hidden windows. Run the built editor with --gpu or --grove from a writable directory.
 
 Build.ps1 compiles the runtime and editor, runs the regression suite in the background and copies the binaries to the repository root after success. Use -BuildOnly to skip the suite. The build directory holds versioned intermediates and test reports. Extra legacy checks run when local fixtures are available under tests.
 

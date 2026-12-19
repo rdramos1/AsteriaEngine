@@ -15,7 +15,7 @@ public partial class Asset {
  public string Name;
  public byte[] Data;
  public bool Audio;
- [XmlIgnore] public Bitmap Image;
+
  public override string ToString(){return (Audio?"♫   ":"▧   ")+Name;}
  public void Decode(){
   if(Data==null||Data.Length==0)throw new InvalidDataException("Empty asset: "+Name);
@@ -31,7 +31,7 @@ public partial class Asset {
      g.DrawImageUnscaled(img,0,0);
     }
    }catch{decoded.Dispose();throw;}
-   if(Image!=null)Image.Dispose();Image=decoded;
+   if(decodedImage!=null)decodedImage.Dispose();decodedImage=decoded;
   }
  }
 }

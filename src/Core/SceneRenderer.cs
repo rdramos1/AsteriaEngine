@@ -5,7 +5,7 @@ using System.Drawing;
 using System.Drawing.Imaging;
 using System.Drawing.Drawing2D;
 
-internal sealed class SceneRenderer:IDisposable {
+internal sealed partial class SceneRenderer:IDisposable {
  internal Project p;
  internal Scene current;
  internal List<Item> run;
@@ -137,7 +137,7 @@ internal sealed class SceneRenderer:IDisposable {
   cellsDrawn=0;if(RenderGpu(g,projection))return;
   var maps=current.Maps.Count<2?current.Maps:current.Maps.OrderBy(m=>m.Number).ToList();
   int index=0;Layer2D layer=null;int number=0;bool first=true;
-  foreach(var o in OrderForDisplay(run??current.Items)){
+  foreach(var o in Visible(projection)){
    if(run!=null&&!o.ActiveInHierarchy)continue;
    if(first||number!=o.Layer){
     first=false;number=o.Layer;

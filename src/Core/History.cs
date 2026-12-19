@@ -31,8 +31,8 @@ public partial class Project {
 
  internal void Release(){
   foreach(var a in Assets){
-   if(a.Image!=null)a.Image.Dispose();
-   a.Image=null;
+   if(a.decodedImage!=null)a.decodedImage.Dispose();
+   a.decodedImage=null;a.pool=null;
   }
  }
 

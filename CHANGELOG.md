@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.12
+
+Indexed visibility, streaming decoded images, bounded GPU texture cache and dense-scene regression.
+
 ## 0.1.11
 
 Docked free and grid brushes, weighted variants, visual hitbox authoring and optional occlusion script.

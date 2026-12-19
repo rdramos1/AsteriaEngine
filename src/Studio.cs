@@ -142,14 +142,14 @@ partial class Studio:Form {
   bar.SetBounds(x,61,cw,46);focus.Left=cw-48;grid.Left=cw-137;
   scaleInfo.Visible=cw>655;scaleInfo.Left=cw-277;LayoutMaps();
   dock.Visible=!large;dock.SetBounds(x,h-183,cw,150);
-  brushDock.Width=cw-12;brushInspector.Location=new Point(x+cw-318,108);
+  brushDock.Width=cw-12;brushInspector.Location=new Point(cw-318,0);brushInspector.Height=Math.Min(430,h-298);brushSettings.Height=brushInspector.Height-266;
   prev.Left=cw-83;next.Left=cw-43;cards.Width=cw-16;LayoutAssets();
   view.SetBounds(x,110,cw,h-110-(large?34:187));
   if(p!=null)Dimensions();
  }
  void SetProject(Project project,string file){
   StopAudio();busy=true;preview.Image=null;
-  if(p!=null)foreach(var a in p.Assets)if(a.Image!=null)a.Image.Dispose();
+  if(p!=null)p.Release();
   ShowBrushes(false);activeVariant=null;activeBrush=null;
   if(!historyJump)folder=null;
   p=project;path=file;dirty=false;mixer.Levels=p.Mixer.Copy();
@@ -305,7 +305,7 @@ partial class Studio:Form {
  }
  void Toggle(){
   if(run==null&&inputs.Any(t=>t.Focused))Commit(Array.FindIndex(inputs,t=>t.Focused));
-  ExitPaint();bool start=run==null;ClearControls();StopAudio();EndDrag();
+  brushInspector.Visible=false;ExitPaint();bool start=run==null;ClearControls();StopAudio();EndDrag();
   if(start){
    if(!Trust(scene))return;
    try{EnterScene(scene);}catch(Exception e){if(testing)throw;StopScripts();run=null;pending=running=null;Dimensions();MessageBox.Show(this,Ui.T(e.GetBaseException().Message),Ui.T("C# • Startup error"));return;}
@@ -366,7 +366,7 @@ partial class Studio:Form {
   }
   Evidence("Completed rendering at 1080×710, 1620×980 and 1366×768");
   CheckLanguage(dir);
-  CheckFolders(dir);CheckHierarchy();CheckCanvas(dir);CheckAnimator();CheckExtensions(dir);CheckExplorer(dir);CheckBrushes(dir);
+  CheckFolders(dir);CheckHierarchy();CheckCanvas(dir);CheckAnimator();CheckExtensions(dir);CheckExplorer(dir);CheckBrushes(dir);CheckDense(dir);
   var compiled=Build(p.Sources[0].Name,p.Sources[0].Text);
   Expect(compiled.GetField("Speed")!=null&&compiled.GetField("Turn")!=null,"Compile and inspect sailboat fields");
   pick.Components[0].Fields.Add(new Setting{Name="Speed",Value="321"});
@@ -430,11 +430,12 @@ partial class Studio:Form {
  [STAThread] static int Main(string[] args){
   Application.EnableVisualStyles();
   try{
-   testing=args.Length>0&&(args[0]=="--gpu"||args[0]=="--test"||args[0]=="--measure"||args[0]=="--stability"||args[0]=="--filters"||args[0]=="--workshop"||args[0]=="--crossings"||args[0]=="--jumps");
+   testing=args.Length>0&&(args[0]=="--grove"||args[0]=="--gpu"||args[0]=="--test"||args[0]=="--measure"||args[0]=="--stability"||args[0]=="--filters"||args[0]=="--workshop"||args[0]=="--crossings"||args[0]=="--jumps");
    if(testing)evidenceDir=Directory.CreateDirectory(Path.Combine(Environment.CurrentDirectory,Guid.NewGuid().ToString("N"))).FullName;
    if(!testing)Ui.Load(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Asteria","editor-language.txt"));
    using(var s=new Studio()){
     if(testing){
+     if(args[0]=="--grove")return s.GroveSample(evidenceDir);
      if(args[0]=="--gpu")return s.CheckGpu(evidenceDir);
      int status=(args[0]=="--crossings"||args[0]=="--jumps")?s.ShipLab(evidenceDir,args.Length==2?Math.Max(1,Math.Min(4096,int.Parse(args[1]))):1,args[0]=="--jumps"):args[0]=="--workshop"?s.WorkshopTest(evidenceDir,args.Length==2?Math.Max(1,Math.Min(1000,int.Parse(args[1]))):1):args[0]=="--filters"?s.MeasureScale(evidenceDir):args[0]=="--stability"?s.Endurance(evidenceDir,args.Length==2?Math.Max(1,Math.Min(10000,int.Parse(args[1]))):1):args[0]=="--measure"?s.MeasureScenes(evidenceDir):s.Verify(evidenceDir);
      Evidence("End • code "+status);

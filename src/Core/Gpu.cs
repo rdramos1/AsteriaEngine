@@ -38,6 +38,9 @@ internal sealed class Gpu2D:IDisposable {
  IntPtr window,dc,context;
  int width,height,program,post,front,back,framebuffer,active;
  Bitmap surface;
+ readonly Dictionary<Bitmap,long> sizes=new Dictionary<Bitmap,long>();
+ readonly Queue<Bitmap> order=new Queue<Bitmap>();
+ long allocated;
  readonly Dictionary<Bitmap,int> textures=new Dictionary<Bitmap,int>();
  readonly System.Diagnostics.Stopwatch clock=System.Diagnostics.Stopwatch.StartNew();
  internal string Device,Shader;
@@ -152,7 +155,12 @@ void main(){
   if(!textures.TryGetValue(bmp,out id)){
    End();var data=bmp.LockBits(new Rectangle(Point.Empty,bmp.Size),ImageLockMode.ReadOnly,PixelFormat.Format32bppPArgb);
    try{id=Texture(bmp.Width,bmp.Height,data.Scan0);}finally{bmp.UnlockBits(data);}
-   textures.Add(bmp,id);
+   long cost=4L*bmp.Width*bmp.Height;
+   while(allocated+cost>64L*1024*1024&&order.Count>0){
+    var previous=order.Dequeue();int old=textures[previous];glDeleteTextures(1,ref old);
+    allocated-=sizes[previous];textures.Remove(previous);sizes.Remove(previous);
+   }
+   textures.Add(bmp,id);sizes.Add(bmp,cost);order.Enqueue(bmp);allocated+=cost;
   }
   if(id!=active){End();active=id;glBindTexture(Tex,id);glBegin(7);Calls++;}
  }
@@ -187,7 +195,7 @@ void main(){
    vector(location(program,"light"),light.X,light.Y,opt.Radius*v.K,opt.Ambient);
    var maps=scene.current.Maps.OrderBy(m=>m.Number).ToArray();int index=0;
    scene.cellsDrawn=0;
-   foreach(var o in objects){
+   foreach(var o in scene.Visible(v)){
     while(index<maps.Length&&maps[index].Number<=o.Layer)Map(scene,v,maps[index++]);
     var layer=scene.current.Layer(o.Layer);
     if(!o.ActiveInHierarchy||layer!=null&&!layer.Visible)continue;
