@@ -13,33 +13,7 @@ partial class Studio {
   mediaById.Clear();
   foreach(var a in p.Assets)mediaById[a.ResourceId]=a;
  }
- void DrawFrame(Graphics g,Item item,int opacity,RectangleF visible,float cx,float cy){
-  var frame=item.CurrentFrame;
-  Asset art;
-  if(frame==null||!mediaById.TryGetValue(frame.AssetId,out art))art=p.Assets[item.Art];
-  var image=art.Image;
-  var region=frame==null?new Rectangle(0,0,image.Width,image.Height):frame.Region(image);
-  if(region.Width<1||region.Height<1)return;
-  if(item.FlipX||item.FlipY)g.ScaleTransform(item.FlipX?-1:1,item.FlipY?-1:1);
-  g.TranslateTransform(-item.Largura/2f,-item.Altura/2f);
-  var box=new Rectangle(0,0,item.Largura,item.Altura);
-  if(frame!=null&&frame.Columns*frame.Rows>1){
-   g.InterpolationMode=System.Drawing.Drawing2D.InterpolationMode.NearestNeighbor;
-   g.PixelOffsetMode=System.Drawing.Drawing2D.PixelOffsetMode.Half;
-  }
-  // Ao ampliar, não faça o GDI+ rasterizar um cenário inteiro de milhares de pixels fora do recorte.
-  if(item.Grau==0&&!item.FlipX&&!item.FlipY&&box.Width==region.Width&&box.Height==region.Height&&
-     (box.Width>visible.Width*1.2||box.Height>visible.Height*1.2)){
-   int x0=Math.Max(0,(int)Math.Floor(visible.Left-cx+box.Width*.5)-2);
-   int y0=Math.Max(0,(int)Math.Floor(visible.Top-cy+box.Height*.5)-2);
-   int x1=Math.Min(box.Width,(int)Math.Ceiling(visible.Right-cx+box.Width*.5)+2);
-   int y1=Math.Min(box.Height,(int)Math.Ceiling(visible.Bottom-cy+box.Height*.5)+2);
-   if(x0>=x1||y0>=y1)return;
-   box=Rectangle.FromLTRB(x0,y0,x1,y1);
-   region=new Rectangle(region.X+x0,region.Y+y0,box.Width,box.Height);
-  }
-  g.DrawImage(image,box,region.X,region.Y,region.Width,region.Height,GraphicsUnit.Pixel,opacity<100?Alpha(opacity):null);
- }
+
  void TickAnimations(float dt){
   foreach(var o in run)if(o.AdvanceAnimation(dt))
    foreach(var b in live)if(b.Self==o)b.OnAnimationEnd(o.Playing.Name);

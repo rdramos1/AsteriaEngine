@@ -126,66 +126,8 @@ partial class Studio {
   using(var fill=new SolidBrush(Color.FromArgb(62,erase&&stroking?Color.Red:mint)))g.FillRectangle(fill,x0,y0,width,height);
   using(var outline=new Pen(mint,2/Zoom))g.DrawRectangle(outline,x0,y0,width,height);
  }
- void RenderMap(Graphics g,TilePlane map,Projection projection){
-  var layer=current.Layer(map.Number);
-  if(layer!=null&&(!layer.Visible||layer.Opacity==0))return;
-  var state=g.Save();var shift=LayerShift(layer,projection);
-  g.ResetTransform();
-  g.InterpolationMode=InterpolationMode.NearestNeighbor;g.PixelOffsetMode=PixelOffsetMode.Half;
-  var rect=projection.Clip;
-  int n=map.Size;
-  var alpha=layer==null||layer.Opacity==100?null:Alpha(layer.Opacity);
-  foreach(var t in map.Area(rect.Left-shift.X,rect.Top-shift.Y,rect.Right-shift.X,rect.Bottom-shift.Y)){
-   var image=mediaById[t.Image].Image;
-   var src=t.Region(image);
-   if(src.Width<1||src.Height<1)continue;
-   // Um único arredondamento por borda compartilhada impede frestas com zoom fracionário.
-   var a=projection.Screen(new PointF(t.X*n+shift.X,t.Y*n+shift.Y));
-   var b=projection.Screen(new PointF((t.X+1)*n+shift.X,(t.Y+1)*n+shift.Y));
-   var target=Rectangle.FromLTRB((int)Math.Round(a.X),(int)Math.Round(a.Y),(int)Math.Round(b.X),(int)Math.Round(b.Y));
-   if(target.Width<=0||target.Height<=0)continue;
-   GraphicsState rotation=null;
-   if(t.Turns!=0){
-    rotation=g.Save();
-    g.TranslateTransform(t.Turns==3?target.Left:target.Right,t.Turns==1?target.Top:target.Bottom);
-    g.RotateTransform(t.Turns*90);
-    if(t.Turns%2==1)target=new Rectangle(0,0,target.Height,target.Width);
-    else target.Location=Point.Empty;
-   }
-   g.DrawImage(image,target,src.X,src.Y,src.Width,src.Height,GraphicsUnit.Pixel,alpha);
-   if(rotation!=null)g.Restore(rotation);cellsDrawn++;
-  }
-  g.Restore(state);
- }
- // Ordem estável para objetos de uma mesma camada. Scripts podem mudar a camada a qualquer momento.
- Item[] renderInput=new Item[0],renderOrder=new Item[0];
- int[] renderKeys=new int[0];
- Item[] OrderForDisplay(List<Item> objects){
-  bool invalid=objects.Count!=renderInput.Length;
-  if(!invalid)for(int i=0;i<objects.Count;i++){
-   if(objects[i]!=renderInput[i]||objects[i].Camada!=renderKeys[i]){invalid=true;break;}
-  }
-  if(invalid){
-   renderInput=objects.ToArray();renderKeys=objects.Select(o=>o.Camada).ToArray();
-   renderOrder=objects.OrderBy(o=>o.Camada).ToArray();
-  }
-  return renderOrder;
- }
- void RenderLayers(Graphics g,Projection projection){
-  cellsDrawn=0;
-  var maps=current.Maps.Count<2?current.Maps:current.Maps.OrderBy(m=>m.Number).ToList();
-  int index=0;Layer2D layer=null;int number=0;bool first=true;
-  foreach(var o in OrderForDisplay(run??scene.Items)){
-   if(first||number!=o.Camada){
-    first=false;number=o.Camada;
-    while(index<maps.Count&&maps[index].Number<=number)RenderMap(g,maps[index++],projection);
-    layer=current.Layer(number);
-   }
-   DrawSprite(g,o,layer,projection);
-  }
-  while(index<maps.Count)RenderMap(g,maps[index++],projection);
- }
- }
+ void RenderMap(Graphics g,TilePlane m,Projection v){SyncRender();drawing.RenderMap(g,m,v);}
+}
 partial class Studio {
  int RunTileSweep(Item item,int target){
   run=new List<Item>{item};PhysicsReset();BeforeMotion();item.X=target;ResolveMotion(.016f);

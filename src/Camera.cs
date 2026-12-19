@@ -16,7 +16,7 @@ partial class Studio {
  PointF oldPan;
  bool previewCamera{get{return scene.Camera.ShowGuide;}set{scene.Camera.ShowGuide=value;}}
  int drawnCount,culledCount;
- readonly Dictionary<int,ImageAttributes> alphaCache=new Dictionary<int,ImageAttributes>();
+
  Projection Viewport(){
   bool game=run!=null;
   RectangleF window=game&&gameCamera!=null?gameCamera.Bounds:new RectangleF(0,0,W,H);
@@ -50,7 +50,7 @@ partial class Studio {
     !scenes.DroppedDown&&!options.DroppedDown&&!sound.DroppedDown)
     view.Focus();
   };
-  FormClosed+=(s,e)=>{foreach(var item in alphaCache.Values)item.Dispose();};
+  FormClosed+=(s,e)=>{drawing.Dispose();};
  }
  bool Locked(Item item){
   var layer=scene.Layer(item.Camada);
@@ -123,32 +123,17 @@ partial class Studio {
   var camera=new Asteria.Camera2D(scene,scene.Camera.Resolve(scene.Items));
   DrawCameraGuide(g,camera,scene.Camera,Zoom);
  }
- ImageAttributes Alpha(int pct){
-  ImageAttributes attr;
-  if(!alphaCache.TryGetValue(pct,out attr)){
-   attr=new ImageAttributes();
-   var matrix=new ColorMatrix();matrix.Matrix33=pct*.01f;
-   attr.SetColorMatrix(matrix);alphaCache[pct]=attr;
-  }
-  return attr;
+ readonly SceneRenderer drawing=new SceneRenderer();
+ void SyncRender(){
+  drawing.current=current;drawing.run=run;drawing.p=p;drawing.mediaById=mediaById;
+  drawing.cameraMiniature=cameraMiniature;
  }
- PointF LayerShift(Layer2D layer,Projection projection){
-  if(layer==null||run==null&&!cameraMiniature)return PointF.Empty;
-  return new PointF((projection.Cx-W*.5f)*(1-layer.ParallaxX*.01f),(projection.Cy-H*.5f)*(1-layer.ParallaxY*.01f));
+ void RenderLayers(Graphics g,Projection v){
+  SyncRender();drawing.drawnCount=drawing.culledCount=0;drawing.RenderLayers(g,v);
+  drawnCount=drawing.drawnCount;culledCount=drawing.culledCount;cellsDrawn=drawing.cellsDrawn;
  }
- void DrawSprite(Graphics g,Item obj,Layer2D layer,Projection projection){
-  if(layer!=null&&(!layer.Visible||layer.Opacity==0)){culledCount++;return;}
-  var shift=LayerShift(layer,projection);
-  float x=obj.X+shift.X,y=obj.Y+shift.Y;
-  float radius=(obj.Largura+obj.Altura)*.5f;
-  if(x+radius<projection.Clip.Left||x-radius>projection.Clip.Right||y+radius<projection.Clip.Top||y-radius>projection.Clip.Bottom){
-   culledCount++;return;
-  }
-  var state=g.Save();
-  g.TranslateTransform(x,y);g.RotateTransform(obj.Grau);
-  DrawFrame(g,obj,layer==null?100:layer.Opacity,projection.Clip,x,y);
-  g.Restore(state);drawnCount++;
- }
+ PointF LayerShift(Layer2D layer,Projection v){SyncRender();return drawing.LayerShift(layer,v);}
+ Item[] OrderForDisplay(List<Item> list){return drawing.OrderForDisplay(list);}
  void DrawWorld(Graphics g){
   var projection=Viewport();
   g.Clear(ink);
