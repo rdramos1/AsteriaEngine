@@ -53,7 +53,7 @@ public partial class Item {
  [Browsable(false)][XmlElement("Papel")]public string LegacyRole{get;set;}
  [Browsable(false)]public int Art,Sound=-1;
  public override string ToString(){return Layer+"    "+Name;}
- public Item Copy(){var o=(Item)MemberwiseClone();DetachCopy(o);o.Body=Body.Copy();o.Clips=Clips.Select(c=>c.Copy()).ToList();o.StopAnimation();o.Components=Components.Select(c=>c.Copy()).ToList();return o;}
+ public Item Copy(){var o=(Item)MemberwiseClone();DetachCopy(o);o.Animator=Animator.Copy();o.Body=Body.Copy();o.Clips=Clips.Select(c=>c.Copy()).ToList();o.StopAnimation();o.Components=Components.Select(c=>c.Copy()).ToList();return o;}
 }
 public partial class Scene {
  public int Width=960,Height=540;

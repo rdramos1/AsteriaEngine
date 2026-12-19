@@ -363,7 +363,7 @@ partial class Studio:Form {
   }
   Evidence("Completed rendering at 1080×710, 1620×980 and 1366×768");
   CheckLanguage(dir);
-  CheckFolders(dir);CheckHierarchy();CheckCanvas(dir);
+  CheckFolders(dir);CheckHierarchy();CheckCanvas(dir);CheckAnimator();
   var compiled=Build(p.Sources[0].Name,p.Sources[0].Text);
   Expect(compiled.GetField("Speed")!=null&&compiled.GetField("Turn")!=null,"Compile and inspect sailboat fields");
   pick.Components[0].Fields.Add(new Setting{Name="Speed",Value="321"});

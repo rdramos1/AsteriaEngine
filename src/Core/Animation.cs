@@ -50,6 +50,8 @@ public partial class Item {
   }
  }
  internal bool AdvanceAnimation(double dt){
+  if(!ActiveInHierarchy)return false;
+  Animator.Tick(this,dt);
   if(!Animated||Playing==null||Playing.Frames.Count==0||dt<=0)return false;
   frameTime+=Math.Min(1,dt)*Math.Max(0,Math.Min(16,AnimationSpeed))*1000;
   int count=Playing.Frames.Count;

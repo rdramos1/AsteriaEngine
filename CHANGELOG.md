@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.9
+
+Animator state tables, transitions, property tracks, timeline and signals.
+
 ## 0.1.8
 
 Game canvas, anchors, menus, pointer events and TrueType embedding.

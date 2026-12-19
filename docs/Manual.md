@@ -97,5 +97,16 @@ game.Canvas.Click += w => Console.WriteLine(w.Name);
 
 Use after Game2D.Start or access Canvas from Behaviour.Start. Enter and Leave report hover. A custom host forwards Pointer(point,size,down) on press/release and Hover(point,size) on movement. Built-in windows do this automatically. Property names in the grid match the English API.
 
+## Animator
+
+Select a sprite and open Scene → Animator. States are evaluated from the first row. Name each, optionally specify an existing Clip, Speed (0–16), DurationMs (8–3600000) and Loop. Transitions run in row order after sampling. Choose Greater, Less, Equal or AfterEnd. Define Keyframes with State, Ms, Property and Value. LocalX, LocalY, LocalRotation, Width and Height interpolate linearly. Event keys emit Signal. Select a state to scrub its timeline or toggle Preview. Gold marks indicate keys. Preview shows one state and samples sprite frames up to one minute. Use F5 for transitions.
+
+```cs
+Self.Animator.Signal += name => { if (name=="step") PlayAudio("Step.wav"); };
+Self.Animator.Set("speed", 3f);
+```
+
+Use Signal in Start and set parameters in Update. Scripts receive runtime copies. Clip playback and state duration are independent.
+
 
 
