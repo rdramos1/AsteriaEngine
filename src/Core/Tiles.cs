@@ -24,6 +24,7 @@ public class TileCell {
 }
 
 public class TilePreset {
+ public string MaterialId=Guid.NewGuid().ToString("N");
  public string Name;
  public TileCell Brush;
  public override string ToString(){return Name;}

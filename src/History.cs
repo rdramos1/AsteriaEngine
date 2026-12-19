@@ -65,7 +65,8 @@ partial class Studio {
   string backup=full+".asteria-anterior";
   bool sameFile=path!=null&&String.Equals(Path.GetFullPath(path),full,StringComparison.OrdinalIgnoreCase);
   Func<bool> check=sameFile?(Func<bool>)(()=>VersionOf(full)==diskVersion):null;
-  p.SaveAtomic(full,backup,check);
+  if(folder!=null&&sameFile)folder.Save(p);
+  else{p.SaveAtomic(full,backup,check);folder=null;}
   diskVersion=VersionOf(full);
   path=full;dirty=false;history.Clean();queued=null;
   if(recovery!=null)recovery.Discard();

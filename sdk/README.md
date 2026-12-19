@@ -78,3 +78,7 @@ The updater replaces lib/Asteria.Runtime.dll and lib/VERSION and keeps one copy 
 ## Handoff to another developer
 
 Extract AsteriaSDK.zip, read README.md and copy Template to a new game project. Use lib/Asteria.Runtime.dll without modifying engine code. Keep the --test path and run BuildGame.ps1 -Test -Export. Deliver the independent project, standalone executable and any required assets.
+
+## Folder projects
+
+Use File → Save as folder and choose an empty directory. A small .ely manifest opens the folder. Legacy single-file projects remain readable. See [Folder projects](Folders.md) for conversion, API and conflict handling.

@@ -40,7 +40,7 @@ partial class Studio {
   Command(file,Ui.T("New project"),()=>Replace(false),"Ctrl+N");
   Command(file,Ui.T("Open project…"),Open,"Ctrl+O");
   Command(file,Ui.T("Save"),()=>Save(false),"Ctrl+S");
-  Command(file,Ui.T("Save as…"),()=>Save(true),"Ctrl+Shift+S");
+  Command(file,Ui.T("Save as folder…"),()=>Save(true),"Ctrl+Shift+S");
   file.Items.Add(new ToolStripSeparator());
   Command(file,Ui.T("Recover draft…"),Recover);
   Command(file,Ui.T("Restore previous version"),RestorePrevious,"",()=>path!=null&&System.IO.File.Exists(path+".asteria-anterior"));

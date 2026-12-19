@@ -89,7 +89,7 @@ partial class Studio:Form {
   Put(this,top,0,0,1200,58);Put(this,left,0,64,226,610);Put(this,right,950,64,258,610);
   Put(this,bottom,0,680,1200,30);Put(bottom,note,0,0,1180,30);note.TextAlign=ContentAlignment.MiddleLeft;
   Put(this,view,234,116,700,540);view.BackColor=ink;
-  SetupChrome();SetupLibrary();InitHistory();
+  SetupChrome();SetupLibrary();InitHistory();InitFolders();
   scenes.SelectedIndexChanged+=(s,e)=>{if(!busy&&scenes.SelectedIndex>=0){ExitPaint();p.Active=scenes.SelectedIndex;ResetView();RefreshScene(scene.Items.LastOrDefault());Changed();}};
   SetupInspector();
   SetupFields();SetupCollision();SetupCamera();SetupActions();
@@ -148,6 +148,7 @@ partial class Studio:Form {
  void SetProject(Project project,string file){
   StopAudio();busy=true;preview.Image=null;
   if(p!=null)foreach(var a in p.Assets)if(a.Image!=null)a.Image.Dispose();
+  if(!historyJump)folder=null;
   p=project;path=file;dirty=false;mixer.Levels=p.Mixer.Copy();
   ExitPaint();
   if(!historyJump)ResetView();
@@ -192,15 +193,11 @@ partial class Studio:Form {
  void Open(){
   if(!Confirm())return;
   using(var d=new OpenFileDialog{Filter=filter})
-   if(d.ShowDialog()==DialogResult.OK)SetProject(Project.Load(d.FileName),d.FileName);
+   if(d.ShowDialog()==DialogResult.OK)OpenDocument(d.FileName);
  }
  void Save(bool ask){
   if(inputs.Any(t=>t.Focused))Commit(Array.FindIndex(inputs,t=>t.Focused));
-  string dest=path;
-  if(ask||path==null)using(var d=new SaveFileDialog{Filter=filter,DefaultExt="ely",FileName="My game.ely"}){
-   if(d.ShowDialog()!=DialogResult.OK)return;dest=d.FileName;
-  }
-  ManualSave(dest);
+  if(!ask&&folder!=null)ManualSave(path);else SaveFolderCopy();
  }
  void NewScene(){
   var target=new Scene{Name=Ui.T("Scene ")+(p.Scenes.Count+1)};
@@ -365,6 +362,7 @@ partial class Studio:Form {
   }
   Evidence("Completed rendering at 1080×710, 1620×980 and 1366×768");
   CheckLanguage(dir);
+  CheckFolders(dir);
   var compiled=Build(p.Sources[0].Name,p.Sources[0].Text);
   Expect(compiled.GetField("Speed")!=null&&compiled.GetField("Turn")!=null,"Compile and inspect sailboat fields");
   pick.Components[0].Fields.Add(new Setting{Name="Speed",Value="321"});

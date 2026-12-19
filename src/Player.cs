@@ -77,11 +77,12 @@ class Program {
      string dll=Path.Combine(temp,"Script"+index+".dll");
      Build(src.Name,src.Text,dll);args.EmbeddedResources.Add(dll);
     }
-    string data=Path.Combine(temp,"Game.xml");
+    string data=Path.Combine(temp,"Game.xml.gz");
     var sources=p.Sources.Select(s=>s.Text).ToArray();int editing=p.Active;
     try{
      foreach(var src in p.Sources)src.Text="";
-     p.Active=p.LaunchIndex;p.Save(data);
+     p.Active=p.LaunchIndex;using(var file=File.Create(data))
+      using(var gzip=new System.IO.Compression.GZipStream(file,System.IO.Compression.CompressionMode.Compress))Project.Codec.Serialize(gzip,p);
     }finally{p.Active=editing;for(int i=0;i<sources.Length;i++)p.Sources[i].Text=sources[i];}
     args.EmbeddedResources.Add(data);
     var startup=Launcher;
@@ -142,8 +143,9 @@ class Program {
   }
  }
  static Project GameProject(Assembly game){
-  using(var stream=game.GetManifestResourceStream("Game.xml")){
-   var project=(Project)new XmlSerializer(typeof(Project)).Deserialize(stream);
+  using(var stream=game.GetManifestResourceStream("Game.xml.gz")){
+   Project project;
+   using(var gzip=new System.IO.Compression.GZipStream(stream,System.IO.Compression.CompressionMode.Decompress))project=Project.Deserialize(gzip);
    project.DecodeAll();
    return project;
   }

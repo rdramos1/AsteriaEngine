@@ -547,6 +547,13 @@ internal static class Ui {
   {"Game","Jogo"},
   {"C# API   /   @VERSION@","API C#   /   @VERSION@"},
   {"Language","Idioma"},
+  {"Save as folder…","Salvar como pasta…"},
+  {"Choose a new folder or an empty folder","Escolha uma pasta nova ou vazia"},
+  {"External changes loaded","Alterações externas carregadas"},
+  {"External changes pending. Save as folder to preserve both versions.","Há alterações externas. Salve como pasta para preservar as duas versões."},
+  {"External edits detected. Save a copy in a new folder.","Alterações externas detectadas. Salve uma cópia em outra pasta."},
+  {"Choose a new or empty project directory.","Escolha uma pasta de projeto nova ou vazia."},
+  {"External reload failed","Falha ao recarregar alterações externas"},
  };
 }
 partial class Studio {

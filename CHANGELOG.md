@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.6
+
+Editable folder projects with ID-based resource links, external refresh, guarded saves and GZip player data.
+
 ## 0.1.5
 
 Editor-only language preference with live switching between English and Brazilian Portuguese.

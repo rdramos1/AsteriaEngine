@@ -85,6 +85,7 @@ public partial class Project {
 
  public static Project Load(string file){
   Project result;
+  if(FolderProject.IsFolder(file)){FolderProject.Open(file,out result);return result;}
   using(var stream=File.OpenRead(file))result=Deserialize(stream);
   result.DecodeAll();
   return result;
@@ -92,6 +93,7 @@ public partial class Project {
  public void Save(string file){SaveAtomic(file,null);}
  internal void SaveAtomic(string file,string previous,Func<bool> unchanged=null){
   Check();
+  if(File.Exists(file)&&String.Equals(Path.GetExtension(file),".ely",StringComparison.OrdinalIgnoreCase)&&FolderProject.IsFolder(file))throw new IOException("Use FolderProject.Save for folder projects.");
   string dest=Path.GetFullPath(file);
   string temp=Path.Combine(Path.GetDirectoryName(dest),".asteria-"+Guid.NewGuid().ToString("N")+".tmp");
   bool created=false;

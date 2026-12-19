@@ -20,7 +20,7 @@ try{
   Copy-Item VERSION "$game\lib"
   "bin/","dist/","obj/",".vs/","*.user"|Set-Content "$game\.gitignore" -Encoding ASCII
  }
- Copy-Item sdk\README.md,sdk\Update.ps1,docs\Migration.md,VERSION $kit
+ Copy-Item sdk\README.md,sdk\Update.ps1,docs\Migration.md,docs\Folders.md,VERSION $kit
  Copy-Item "build\$v\API.md" "$kit\API-editor.md"
  $zip="$repo\Distribution\AsteriaSDK.zip"
  Compress-Archive -Path "$kit\*" -DestinationPath $zip -Force
@@ -34,6 +34,8 @@ try{
   if($LASTEXITCODE){throw 'External test failed to compile.'}
   $examples=@()
   if(Test-Path "$repo\Examples"){ $examples=@(Get-ChildItem "$repo\Examples\*.ely" -File|ForEach-Object FullName) }
+  $sample=Get-ChildItem "$repo\build\$v\*\*\FolderGame\FolderGame.ely" -ErrorAction SilentlyContinue|Sort-Object LastWriteTime|Select-Object -Last 1
+  if($sample){$examples+=$sample.FullName}
   & .\Test.exe @examples
   if($LASTEXITCODE){throw 'External runtime test failed.'}
  }finally{Pop-Location}

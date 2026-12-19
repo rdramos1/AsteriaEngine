@@ -76,5 +76,9 @@ For a separate test directory, launch the editor with --test, --measure, --filte
 
 Choose **Window → Language → Português (Brasil)**. To switch back choose **Janela → Idioma → English**. The editor starts in English unless a preference exists in `%LOCALAPPDATA%\Asteria\editor-language.txt`. Project data, scripts, games, documentation and SDK stay independent of this setting. Existing log entries, compiler diagnostics and system dialogs retain their original or system language.
 
+## Folder projects
+
+Use File → Save as folder and choose an empty directory. A small .ely manifest opens the folder. Legacy single-file projects remain readable. See [Folder projects](./Folders.md) for conversion, API and conflict handling.
+
 
 
