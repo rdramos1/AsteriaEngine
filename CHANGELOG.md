@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.5
+
+Editor-only language preference with live switching between English and Brazilian Portuguese.
+
 ## 0.1.4
 
 English C# API, generated scripts, example projects, editor text, command-line tools, SDK and documentation. Legacy XML fields and input actions remain readable. The editor can retry old Item member access in memory. See the migration guide for limitations.

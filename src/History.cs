@@ -52,7 +52,7 @@ partial class Studio {
  void SaveRecovery(){
   if(bundle!=null||run!=null||recovery==null)return;
   if(recovery.LastError!=null&&!recovery.Busy){
-   Message("Recovery failed • "+recovery.LastError);queued=null;
+   Message(Ui.T("Recovery failed • ")+recovery.LastError);queued=null;
   }
   if(!dirty||queued==history.Current||history.Current==null)return;
   queued=history.Current;
@@ -61,7 +61,7 @@ partial class Studio {
  void ManualSave(string dest){
   FlushEdit();
   string full=Path.GetFullPath(dest);
-  if(String.Equals(full,Application.ExecutablePath,StringComparison.OrdinalIgnoreCase))throw new InvalidOperationException("Select an .ely project file.");
+  if(String.Equals(full,Application.ExecutablePath,StringComparison.OrdinalIgnoreCase))throw new InvalidOperationException(Ui.T("Select an .ely project file."));
   string backup=full+".asteria-anterior";
   bool sameFile=path!=null&&String.Equals(Path.GetFullPath(path),full,StringComparison.OrdinalIgnoreCase);
   Func<bool> check=sameFile?(Func<bool>)(()=>VersionOf(full)==diskVersion):null;
@@ -69,7 +69,7 @@ partial class Studio {
   diskVersion=VersionOf(full);
   path=full;dirty=false;history.Clean();queued=null;
   if(recovery!=null)recovery.Discard();
-  Caption();ShowHistory();Message("Project saved to "+full);
+  Caption();ShowHistory();Message(Ui.T("Project saved to ")+full);
  }
  void BeginBatch(string title){
   if(batch++==0)changeName=title;
@@ -81,7 +81,7 @@ partial class Studio {
  }
  void FlushEdit(){
   if(!unfinished||batch>0||historyJump||run!=null||p==null||bundle!=null)return;
-  history.Record(p,SelectionIndex,changeName??(pick==null?"Project":"Edit "+pick.Name));
+  history.Record(p,SelectionIndex,changeName??(pick==null?Ui.T("Project"):Ui.T("Edit ")+pick.Name));
   unfinished=false;dirty=history.Dirty;
   ShowHistory();Caption();
  }
@@ -99,7 +99,7 @@ partial class Studio {
   if((direction<0&&!history.CanUndo)||(direction>0&&!history.CanRedo))return;
   var target=history.Target(direction);
   var restored=target.Restore(true);
-  var title=Math.Abs(direction)>1?"Recovered state • "+target.Summary:direction<0?"Undone • "+history.Current.Summary:"Redone • "+target.Summary;
+  var title=Math.Abs(direction)>1?Ui.T("Recovered state • ")+target.Summary:direction<0?Ui.T("Undone • ")+history.Current.Summary:Ui.T("Redone • ")+target.Summary;
   historyJump=true;
   try{
    SetProject(restored,path);
@@ -112,9 +112,9 @@ partial class Studio {
  }
  void Recover(){
   if(!Directory.Exists(RecoveryFolder)||Directory.GetFiles(RecoveryFolder,"*.ely").Length==0){
-   Message("No local draft available.");return;
+   Message(Ui.T("No local draft available."));return;
   }
-  using(var d=new OpenFileDialog{Title="Recover as a new copy",InitialDirectory=RecoveryFolder,Filter="Astéria drafts|*.ely"}){
+  using(var d=new OpenFileDialog{Title=Ui.T("Recover as a new copy"),InitialDirectory=RecoveryFolder,Filter=Ui.T("Astéria drafts|*.ely")}){
    if(d.ShowDialog(this)!=DialogResult.OK)return;
    RecoverFile(d.FileName);
   }
@@ -123,11 +123,11 @@ partial class Studio {
   var recovered=Project.Load(file);
   if(!Confirm()){recovered.Release();return;}
   SetProject(recovered,null);history.ForgetSaved();dirty=true;Caption();
-  Message("Copy recovered • use Save As to choose a destination.");
+  Message(Ui.T("Copy recovered • use Save As to choose a destination."));
  }
  void RestorePrevious(){
   if(path==null||!File.Exists(path+".asteria-anterior")){
-   Message("No previous save exists for this project.");return;
+   Message(Ui.T("No previous save exists for this project."));return;
   }
   RecoverFile(path+".asteria-anterior");
  }
@@ -210,9 +210,9 @@ partial class Studio {
  void HistoryPanel(){
   EndDrag();FlushEdit();
   int destination=history.Position;
-  using(var form=Config("Edit history",470)){
+  using(var form=Config(Ui.T("Edit history"),470)){
    form.ClientSize=new Size(700,470);
-   Title(form,"Session steps",18,10,330).ForeColor=mint;
+   Title(form,Ui.T("Session steps"),18,10,330).ForeColor=mint;
    var list=Put(form,new ListBox{BorderStyle=BorderStyle.None,IntegralHeight=false},16,48,308,346);
    list.BackColor=ink;list.Font=new Font("Consolas",10);
    for(int i=0;i<history.Count;i++){
@@ -221,8 +221,8 @@ partial class Studio {
    }
    var preview=Put(form,new PictureBox{SizeMode=PictureBoxSizeMode.Zoom},342,48,341,205);preview.BackColor=ink;
    var detail=Put(form,new Label(),342,266,338,127);detail.ForeColor=dim;
-   Title(form,"► current     ✓ saved   •   Editing after undo discards later steps.",16,410,490).ForeColor=dim;
-   var apply=Btn(form,"Go to step",533,412,150,()=>form.DialogResult=DialogResult.OK,true);
+   Title(form,Ui.T("► current     ✓ saved   •   Editing after undo discards later steps."),16,410,490).ForeColor=dim;
+   var apply=Btn(form,Ui.T("Go to step"),533,412,150,()=>form.DialogResult=DialogResult.OK,true);
    form.AcceptButton=apply;
    list.SelectedIndexChanged+=(s,e)=>{
     int i=list.SelectedIndex;if(i<0)return;
@@ -247,7 +247,7 @@ partial class Studio {
        g.DrawImage(art.Image,new Rectangle(-obj.Width/2,-obj.Height/2,obj.Width,obj.Height),source,GraphicsUnit.Pixel);g.Restore(save);
       }
      }
-     detail.Text=level.Name+"   •   "+level.Width+" × "+level.Height+"\n"+level.Items.Count+" objects    •    "+level.Maps.Sum(m=>m.Cells.Count)+" tiles\n"+snapshot.Assets.Count+" assets    •    "+snapshot.Sources.Count+" scripts\n\nSprite preview only. No tiles or code execution.";
+     detail.Text=level.Name+"   •   "+level.Width+" × "+level.Height+"\n"+level.Items.Count+Ui.T(" objects    •    ")+level.Maps.Sum(m=>m.Cells.Count)+Ui.T(" tiles\n")+snapshot.Assets.Count+Ui.T(" assets    •    ")+snapshot.Sources.Count+Ui.T(" scripts\n\nSprite preview only. No tiles or code execution.");
      apply.Enabled=i!=history.Position;
     }catch(Exception ex){detail.Text=ex.Message;}
     finally{if(snapshot!=null)snapshot.Release();}

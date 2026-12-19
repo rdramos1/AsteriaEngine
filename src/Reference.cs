@@ -31,9 +31,9 @@ partial class Studio {
  }
  void OpenReference(IWin32Window owner,string initial="",bool manual=false,string capture=null){
   var chapters=ReadReference(manual?"Asteria.Manual.md":"Asteria.API.md");
-  using(var f=Config(manual?"Editor manual":"C# reference",576)){
+  using(var f=Config(manual?Ui.T("Editor manual"):Ui.T("C# reference"),576)){
    f.ClientSize=new Size(934,576);f.MinimumSize=new Size(804,480);f.FormBorderStyle=FormBorderStyle.Sizable;f.MaximizeBox=true;
-   Title(f,manual?"MANUAL   /   @VERSION@":"C# API   /   @VERSION@",17,12,236).ForeColor=mint;
+   Title(f,manual?"MANUAL   /   @VERSION@":Ui.T("C# API   /   @VERSION@"),17,12,236).ForeColor=mint;
    var header=Title(f,"",291,12,620);header.ForeColor=mint;header.AutoEllipsis=true;
    header.Anchor=AnchorStyles.Left|AnchorStyles.Right|AnchorStyles.Top;
    var search=Put(f,new TextBox{BorderStyle=BorderStyle.FixedSingle},16,50,202,27);search.BackColor=ink;
@@ -42,8 +42,8 @@ partial class Studio {
    list.Anchor=AnchorStyles.Left|AnchorStyles.Top|AnchorStyles.Bottom;
    var content=Put(f,new RichTextBox{BorderStyle=BorderStyle.None,ReadOnly=true,DetectUrls=false,HideSelection=false,WordWrap=true,ScrollBars=RichTextBoxScrollBars.Vertical},291,50,626,466);
    content.Font=new Font("Segoe UI",10);content.BackColor=ink;content.ForeColor=Color.Gainsboro;content.Anchor=(AnchorStyles)15;
-   Title(f,"Ctrl+F   Search       F3   Next match",16,530,395).Anchor=AnchorStyles.Left|AnchorStyles.Bottom;
-   var close=Btn(f,"Close    Esc",784,527,136,()=>f.Close(),true);close.Anchor=AnchorStyles.Bottom|AnchorStyles.Right;f.CancelButton=close;
+   Title(f,Ui.T("Ctrl+F   Search       F3   Next match"),16,530,395).Anchor=AnchorStyles.Left|AnchorStyles.Bottom;
+   var close=Btn(f,Ui.T("Close    Esc"),784,527,136,()=>f.Close(),true);close.Anchor=AnchorStyles.Bottom|AnchorStyles.Right;f.CancelButton=close;
    Action<bool> highlight=next=>{
     if(search.TextLength==0)return;
     int start=next?content.SelectionStart+content.SelectionLength:0;
@@ -65,7 +65,7 @@ partial class Studio {
     list.BeginUpdate();
     list.Items.Clear();foreach(var chapter in chapters)if(chapter.Contains(search.Text))list.Items.Add(chapter);
     list.EndUpdate();
-    if(list.Items.Count==0){header.Text="No results";content.Text="Try another term or clear the filter.";}
+    if(list.Items.Count==0){header.Text=Ui.T("No results");content.Text=Ui.T("Try another term or clear the filter.");}
     else list.SelectedIndex=0;
    };
    search.TextChanged+=(s,e)=>filter();

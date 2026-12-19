@@ -59,18 +59,18 @@ partial class Studio {
   var sub=Title(top,"ENGINE   @VERSION@",54,31,104);sub.Font=Face(7.5f,true);sub.Height=17;sub.ForeColor=mint;
   SetupCommands();
   Put(top,projectTitle,664,12,220,32);projectTitle.TextAlign=ContentAlignment.MiddleRight;projectTitle.ForeColor=dim;projectTitle.AutoEllipsis=true;
-  publish=Btn(top,"Build and run",710,11,158,ExportRun);
-  test=Btn(top,"▶   Play    F5",910,11,142,Toggle,true);test.Font=Face(9.5f,true);
+  publish=Btn(top,Ui.T("Build and run"),710,11,158,ExportRun);
+  test=Btn(top,Ui.T("▶   Play    F5"),910,11,142,Toggle,true);test.Font=Face(9.5f,true);
   Put(this,bar,240,62,610,45);PrepareMaps(menus[2]);
-  Title(bar,"Scene",12,9,53).ForeColor=mint;
+  Title(bar,Ui.T("Scene"),12,9,53).ForeColor=mint;
   Put(bar,scenes,65,11,182,26);InitList(scenes);
-  Btn(bar,"+",254,7,34,NewScene);Btn(bar,"Scene…",294,7,86,Rename);
-  grid=Btn(bar,"Grid",388,7,83,()=>{snap=!snap;grid.Text=snap?"20 px":"Grid";grid.BackColor=snap?active:tile;view.Invalidate();});
+  Btn(bar,"+",254,7,34,NewScene);Btn(bar,Ui.T("Scene…"),294,7,86,Rename);
+  grid=Btn(bar,Ui.T("Grid"),388,7,83,()=>{snap=!snap;grid.Text=snap?"20 px":Ui.T("Grid");grid.BackColor=snap?active:tile;view.Invalidate();});
   focus=Btn(bar,"⛶",482,7,40,()=>{large=!large;focus.Text=large?"−":"⛶";Arrange();});
-  hints.SetToolTip(focus,"Maximize or restore scene");hints.SetToolTip(grid,"Snap to 20 pixels");
+  hints.SetToolTip(focus,Ui.T("Maximize or restore scene"));hints.SetToolTip(grid,Ui.T("Snap to 20 pixels"));
   Put(bar,scaleInfo,388,9,130,28);scaleInfo.ForeColor=dim;scaleInfo.TextAlign=ContentAlignment.MiddleRight;
   Put(this,dock,240,565,620,146);
-  Title(dock,"Library",14,6,105).ForeColor=mint;
+  Title(dock,Ui.T("Library"),14,6,105).ForeColor=mint;
   Put(dock,selection,113,6,270,27);selection.ForeColor=dim;selection.AutoEllipsis=true;selection.TextAlign=ContentAlignment.MiddleLeft;
   prev=Btn(dock,"‹",510,4,34,()=>ScrollCards(-1));next=Btn(dock,"›",550,4,34,()=>ScrollCards(1));
   prev.Font=next.Font=Face(13);
@@ -146,7 +146,7 @@ partial class Studio {
  }
  void SetupFields(){
   Put(right,thumb,12,43,38,38);thumb.BackColor=ink;
-  string[] labels={"Name","X","Y","Width","Height","Rotation","Layer"};
+  string[] labels={Ui.T("Name"),"X","Y",Ui.T("Width"),Ui.T("Height"),Ui.T("Rotation"),Ui.T("Layer")};
   for(int i=0;i<7;i++){
    int j=i,x=i==0?12:12+(i-1)%2*136,y=i==0?121:154+(i-1)/2*33;
    var title=Title(right,labels[i],x,y,62);title.Font=Face(9);title.ForeColor=dim;
@@ -160,7 +160,7 @@ partial class Studio {
   editing=true;
   solidToggle.Enabled=boxButton.Enabled=pick!=null;
   solidToggle.Checked=pick!=null&&pick.Collidable;
-  boxButton.Text=pick!=null&&pick.IsTrigger?"Trigger…":"Collider…";
+  boxButton.Text=pick!=null&&pick.IsTrigger?Ui.T("Trigger…"):Ui.T("Collider…");
   var o=pick;
   thumb.Image=o==null?null:p.Assets[o.Art].Image;
   string[] values=o==null?new string[7]:new[]{o.Name,""+o.X,""+o.Y,""+o.Width,""+o.Height,""+o.Rotation,""+o.Layer};

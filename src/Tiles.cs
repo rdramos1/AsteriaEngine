@@ -17,10 +17,10 @@ partial class Studio {
  Button paintButton;
  int cellsDrawn;
  void PrepareMaps(ContextMenuStrip world){
-  Command(world,"Paint tilemap…",PaintDialog,"B");
-  Command(world,"Stop painting",ExitPaint,"Esc",()=>Painting);
-  paintButton=Btn(bar,"Tiles",380,7,78,PaintDialog);
-  hints.SetToolTip(paintButton,"Choose a brush and map (B). Esc exits paint mode.");
+  Command(world,Ui.T("Paint tilemap…"),PaintDialog,"B");
+  Command(world,Ui.T("Stop painting"),ExitPaint,"Esc",()=>Painting);
+  paintButton=Btn(bar,Ui.T("Tiles"),380,7,78,PaintDialog);
+  hints.SetToolTip(paintButton,Ui.T("Choose a brush and map (B). Esc exits paint mode."));
  }
  void LayoutMaps(){
   paintButton.Visible=bar.Width>=621;
@@ -30,15 +30,15 @@ partial class Studio {
  void ExitPaint(){
   EndStroke();
   paintMap=null;view.Cursor=Cursors.Default;
-  if(paintButton!=null){paintButton.Text="Tiles";paintButton.BackColor=tile;paintButton.ForeColor=Color.WhiteSmoke;}
+  if(paintButton!=null){paintButton.Text=Ui.T("Tiles");paintButton.BackColor=tile;paintButton.ForeColor=Color.WhiteSmoke;}
   view.Invalidate();
  }
  void StartPaint(TilePlane map,TileCell style){
   EndDrag();
   paintMap=map;brush=style.Copy();lastPlane=map.Id;
-  paintButton.BackColor=mint;paintButton.ForeColor=ink;paintButton.Text="Brush";
+  paintButton.BackColor=mint;paintButton.ForeColor=ink;paintButton.Text=Ui.T("Brush");
   view.Cursor=Cursors.Cross;view.Focus();
-  Message("Brush • "+map.Name+" • Layer "+map.Number+"  /  Left paints • Right erases • Shift rectangle • Ctrl samples • R rotates • Esc exits");
+  Message(Ui.T("Brush • ")+map.Name+Ui.T(" • Layer ")+map.Number+Ui.T("  /  Left paints • Right erases • Shift rectangle • Ctrl samples • R rotates • Esc exits"));
   view.Invalidate();
  }
  Point Cell(Point pt){
@@ -50,7 +50,7 @@ partial class Studio {
  }
  void Stamp(int x,int y){
   if(!Inside(new Point(x,y)))return;
-  if(!erase&&paintMap.Cells.Count>=65536&&paintMap.Get(x,y)==null){note.Text="   This map holds up to 65,536 tiles.";return;}
+  if(!erase&&paintMap.Cells.Count>=65536&&paintMap.Get(x,y)==null){note.Text=Ui.T("   This map holds up to 65,536 tiles.");return;}
   if(paintMap.Set(x,y,erase?null:brush))mapTouched=true;
  }
  void StrokeLine(Point a,Point b){
@@ -68,12 +68,12 @@ partial class Studio {
   if(!Painting)return false;
   if(e.Button!=MouseButtons.Left&&e.Button!=MouseButtons.Right)return true;
   var layer=scene.Layer(paintMap.Number);
-  if(layer!=null&&(!layer.Visible||layer.Locked||layer.Opacity==0)){Message("Layer hidden or locked. Check Scene → Layers.");return true;}
+  if(layer!=null&&(!layer.Visible||layer.Locked||layer.Opacity==0)){Message(Ui.T("Layer hidden or locked. Check Scene → Layers."));return true;}
   mouseCell=Cell(e.Location);
   if(!Inside(mouseCell))return true;
   if(((testing?Keys.None:ModifierKeys)&Keys.Control)!=0){
    var value=paintMap.Get(mouseCell.X,mouseCell.Y);
-   if(value!=null){brush=value.Copy();Message("Sample copied • "+mediaById[brush.Image].Name);}
+   if(value!=null){brush=value.Copy();Message(Ui.T("Sample copied • ")+mediaById[brush.Image].Name);}
    return true;
   }
   erase=e.Button==MouseButtons.Right;
@@ -100,11 +100,11 @@ partial class Studio {
   if(rectangleStroke&&paintMap!=null){
    int x0=Math.Min(lastCell.X,strokeOrigin.X),x1=Math.Max(lastCell.X,strokeOrigin.X);
    int y0=Math.Min(lastCell.Y,strokeOrigin.Y),y1=Math.Max(lastCell.Y,strokeOrigin.Y);
-   if((long)(x1-x0+1)*(y1-y0+1)>65536)Message("Selection too large. Paint up to 65,536 tiles at a time.");
+   if((long)(x1-x0+1)*(y1-y0+1)>65536)Message(Ui.T("Selection too large. Paint up to 65,536 tiles at a time."));
    else for(int y=y0;y<=y1;y++)for(int x=x0;x<=x1;x++)Stamp(x,y);
   }
   rectangleStroke=false;
-  if(mapTouched){mapTouched=false;Track(erase?"Erase tiles":"Paint tiles");}
+  if(mapTouched){mapTouched=false;Track(erase?Ui.T("Erase tiles"):Ui.T("Paint tiles"));}
   view.Invalidate();
  }
  void PaintOverlay(Graphics g){
@@ -135,27 +135,27 @@ partial class Studio {
  }
 void PaintDialog(){ShowPaintDialog(null);}
  void ShowPaintDialog(string capture){
-  if(!p.Assets.Any(a=>!a.Audio))throw new InvalidOperationException("Import an image before painting.");
-  using(var f=Config("Tilemap",492)){
+  if(!p.Assets.Any(a=>!a.Audio))throw new InvalidOperationException(Ui.T("Import an image before painting."));
+  using(var f=Config(Ui.T("Tilemap"),492)){
    f.ClientSize=new Size(960,492);
-   Title(f,"Map",16,12,185).ForeColor=mint;
+   Title(f,Ui.T("Map"),16,12,185).ForeColor=mint;
    var selector=Put(f,new GraphiteCombo(),16,42,318,28);InitList(selector);
-   selector.Items.Add("+ New map");
+   selector.Items.Add(Ui.T("+ New map"));
    foreach(var m in scene.Maps)selector.Items.Add(m);
    var mapName=Put(f,new TextBox(),16,82,318,28);mapName.BackColor=ink;
-   var size=NumberBox(f,"Cell size (px)",122,32,4,1024);
-   var layer=NumberBox(f,"Active layer",162,0,Int32.MinValue,Int32.MaxValue);
-   Title(f,"Brush image",16,208,222).ForeColor=mint;
+   var size=NumberBox(f,Ui.T("Cell size (px)"),122,32,4,1024);
+   var layer=NumberBox(f,Ui.T("Active layer"),162,0,Int32.MinValue,Int32.MaxValue);
+   Title(f,Ui.T("Brush image"),16,208,222).ForeColor=mint;
    var assets=Put(f,new GraphiteCombo(),16,240,318,28);InitList(assets);
    foreach(var a in p.Assets.Where(a=>!a.Audio))assets.Items.Add(a);
    var chosen=Resource() as Asset;
    assets.SelectedItem=chosen!=null&&!chosen.Audio?chosen:assets.Items[0];
-   var columns=NumberBox(f,"Sheet columns",280,1,1,1024);
-   var rows=NumberBox(f,"Sheet rows",318,1,1,1024);
-   var solid=Put(f,new CheckBox{Text="Solid tile"},16,361,170,28);
+   var columns=NumberBox(f,Ui.T("Sheet columns"),280,1,1,1024);
+   var rows=NumberBox(f,Ui.T("Sheet rows"),318,1,1,1024);
+   var solid=Put(f,new CheckBox{Text=Ui.T("Solid tile")},16,361,170,28);
    var turns=Put(f,new GraphiteCombo(),192,362,150,28);InitList(turns);
    turns.Items.AddRange(new string[]{"0°","90°","180°","270°"});turns.SelectedIndex=0;
-   Title(f,"Select an image cell",365,12,305).ForeColor=mint;
+   Title(f,Ui.T("Select an image cell"),365,12,305).ForeColor=mint;
    var palette=Put(f,new Surface(),365,42,304,287);palette.BackColor=ink;
    var status=Title(f,"",365,339,305);status.ForeColor=dim;
    int cx=0,cy=0;
@@ -189,14 +189,14 @@ void PaintDialog(){ShowPaintDialog(null);}
      if(h>4)for(int j=1;j<rows.Value;j++)e.Graphics.DrawLine(pen,rect.Left,rect.Top+j*h,rect.Right,rect.Top+j*h);
     }
     using(var border=new Pen(Color.Gold,2))e.Graphics.DrawRectangle(border,rect.Left+cx*w,rect.Top+cy*h,w,h);
-    status.Text=String.Format("Column {0}   •   Row {1}",cx+1,cy+1);
+    status.Text=String.Format(Ui.T("Column {0}   •   Row {1}"),cx+1,cy+1);
    };
    palette.MouseDown+=(s,e)=>{
     var rect=dest();if(!rect.Contains(e.Location))return;
     cx=(e.X-rect.Left)*(int)columns.Value/rect.Width;cy=(e.Y-rect.Top)*(int)rows.Value/rect.Height;palette.Invalidate();
    };
-   Put(f,new Label{Text="Drag to paint or right-click to erase. Shift draws a rectangle. Ctrl samples a tile. Esc exits."},365,370,308,60).ForeColor=dim;
-   Title(f,"Project palette",695,12,242).ForeColor=mint;
+   Put(f,new Label{Text=Ui.T("Drag to paint or right-click to erase. Shift draws a rectangle. Ctrl samples a tile. Esc exits.")},365,370,308,60).ForeColor=dim;
+   Title(f,Ui.T("Project palette"),695,12,242).ForeColor=mint;
    var list=Put(f,new ListBox{DrawMode=DrawMode.OwnerDrawFixed,ItemHeight=46,IntegralHeight=false,BackColor=ink,ForeColor=Color.WhiteSmoke,BorderStyle=BorderStyle.None},695,42,248,279);
    var title=Put(f,new TextBox{BackColor=ink,MaxLength=50},695,336,248,28);
    title.Text=Path.GetFileNameWithoutExtension(((Asset)assets.SelectedItem).Name);
@@ -210,7 +210,7 @@ void PaintDialog(){ShowPaintDialog(null);}
     e.Graphics.InterpolationMode=InterpolationMode.NearestNeighbor;e.Graphics.PixelOffsetMode=PixelOffsetMode.Half;
     e.Graphics.DrawImage(img,new Rectangle(-18,-18,36,36),c.Region(img),GraphicsUnit.Pixel);e.Graphics.Restore(save);
     TextRenderer.DrawText(e.Graphics,entry.Name,list.Font,new Rectangle(47,e.Bounds.Y+2,178,21),Color.WhiteSmoke,TextFormatFlags.EndEllipsis|TextFormatFlags.NoPrefix);
-    TextRenderer.DrawText(e.Graphics,c.Solid?"Solid":"No collision",list.Font,new Point(47,e.Bounds.Y+22),mint);
+    TextRenderer.DrawText(e.Graphics,c.Solid?Ui.T("Solid"):Ui.T("No collision"),list.Font,new Point(47,e.Bounds.Y+22),mint);
    };
    list.SelectedIndexChanged+=(s,e)=>{
     var entry=list.SelectedItem as TilePreset;if(entry==null)return;
@@ -220,35 +220,35 @@ void PaintDialog(){ShowPaintDialog(null);}
    };
    Func<TileCell> readBrush=()=>{
     var image=(Asset)assets.SelectedItem;
-    if(columns.Value>image.Image.Width||rows.Value>image.Image.Height)throw new Exception("Grid exceeds the image.");
+    if(columns.Value>image.Image.Width||rows.Value>image.Image.Height)throw new Exception(Ui.T("Grid exceeds the image."));
     return new TileCell{Image=image.ResourceId,Column=cx,Row=cy,Columns=(int)columns.Value,Rows=(int)rows.Value,Solid=solid.Checked,Turns=turns.SelectedIndex};
    };
-   Btn(f,"Save brush",695,375,147,()=>{
-    string label=title.Text.Trim();if(label=="")throw new Exception("Enter a brush name.");
+   Btn(f,Ui.T("Save brush"),695,375,147,()=>{
+    string label=title.Text.Trim();if(label=="")throw new Exception(Ui.T("Enter a brush name."));
     var style=readBrush();
     var item=p.Palette.FirstOrDefault(v=>String.Equals(v.Name,label,StringComparison.OrdinalIgnoreCase));
-    if(item!=null&&MessageBox.Show(f,"Update brush "+label+"? Existing tiles will be preserved.","Palette",MessageBoxButtons.YesNo)!=DialogResult.Yes)return;
+    if(item!=null&&MessageBox.Show(f,Ui.T("Update brush ")+label+Ui.T("? Existing tiles will be preserved."),Ui.T("Palette"),MessageBoxButtons.YesNo)!=DialogResult.Yes)return;
     if(item==null){item=new TilePreset{Name=label,Brush=style};p.Palette.Add(item);list.Items.Add(item);}
     item.Brush=style;list.SelectedItem=item;list.Invalidate();Changed();
    });
-   Btn(f,"Remove",849,375,94,()=>{
+   Btn(f,Ui.T("Remove"),849,375,94,()=>{
     var item=list.SelectedItem as TilePreset;if(item==null)return;
-    if(MessageBox.Show(f,"Remove "+item.Name+" from the palette?","Palette",MessageBoxButtons.YesNo)!=DialogResult.Yes)return;
+    if(MessageBox.Show(f,Ui.T("Remove ")+item.Name+Ui.T(" from the palette?"),Ui.T("Palette"),MessageBoxButtons.YesNo)!=DialogResult.Yes)return;
     list.Items.Remove(item);p.Palette.Remove(item);Changed();
    });
-   Put(f,new Label{Text="Double-click to paint. Collision settings are copied to each tile."},695,421,249,63).ForeColor=dim;
-   Put(f,new Label{Text="Other layers keep their tiles."},16,400,330,38).ForeColor=mint;
-   Btn(f,"Delete layer",16,443,156,()=>{
+   Put(f,new Label{Text=Ui.T("Double-click to paint. Collision settings are copied to each tile.")},695,421,249,63).ForeColor=dim;
+   Put(f,new Label{Text=Ui.T("Other layers keep their tiles.")},16,400,330,38).ForeColor=mint;
+   Btn(f,Ui.T("Delete layer"),16,443,156,()=>{
     var map=selector.SelectedItem as TilePlane;if(map==null)return;
     var target=scene.Maps.FirstOrDefault(m=>m.GroupKey()==map.GroupKey()&&m.Number==(int)layer.Value);
-    if(target==null)throw new Exception("This layer is empty.");
-    if(MessageBox.Show(f,"Delete "+target.Name+" only on layer "+target.Number+"?","Delete tile layer",MessageBoxButtons.YesNo,MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2)!=DialogResult.Yes)return;
+    if(target==null)throw new Exception(Ui.T("This layer is empty."));
+    if(MessageBox.Show(f,Ui.T("Delete ")+target.Name+Ui.T(" only on layer ")+target.Number+"?",Ui.T("Delete tile layer"),MessageBoxButtons.YesNo,MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2)!=DialogResult.Yes)return;
     ExitPaint();scene.Maps.Remove(target);Changed();f.Close();
    });
-   Btn(f,"Cancel",388,443,120,()=>f.Close());
-   var paintNow=Btn(f,"Paint",515,443,154,()=>{
+   Btn(f,Ui.T("Cancel"),388,443,120,()=>f.Close());
+   var paintNow=Btn(f,Ui.T("Paint"),515,443,154,()=>{
     string name=mapName.Text.Trim();var selected=selector.SelectedItem as TilePlane;
-    if(name==""||scene.Maps.Any(m=>(selected==null||m.GroupKey()!=selected.GroupKey())&&m.Name==name))throw new Exception("Use a unique map name.");
+    if(name==""||scene.Maps.Any(m=>(selected==null||m.GroupKey()!=selected.GroupKey())&&m.Name==name))throw new Exception(Ui.T("Use a unique map name."));
     var style=readBrush();
     if(selected==null){selected=new TilePlane{Number=(int)layer.Value};scene.Maps.Add(selected);}
     selected=scene.PlaneFor(selected,(int)layer.Value);
@@ -367,7 +367,7 @@ partial class Studio {
     g.Clear(Color.Blue);RenderMap(g,map,projection);
     var tl=projection.Screen(new PointF(153.5f,130.1f));var br=projection.Screen(new PointF(835.5f,411.1f));
     for(int y=(int)tl.Y+2;y<br.Y-2;y+=3)for(int x=(int)tl.X+2;x<br.X-2;x+=2)
-     if(bmp.GetPixel(x,y).ToArgb()!=Color.Lime.ToArgb())throw new Exception("Tile coverage failed in "+w+" in "+x+","+y);
+     if(bmp.GetPixel(x,y).ToArgb()!=Color.Lime.ToArgb())throw new Exception("Tile coverage failed in "+w+Ui.T(" in ")+x+","+y);
    }
   }
   Expect(true,"No gaps or sheet bleeding across four rotations and five fractional scales");

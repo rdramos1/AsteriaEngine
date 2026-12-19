@@ -75,29 +75,29 @@ partial class Studio {
  }
 
  void LayersDialog(){
-  using(var d=Config("Layers",492)){
+  using(var d=Config(Ui.T("Layers"),492)){
    var chooser=Put(d,new GraphiteCombo(),16,14,337,28);InitList(chooser);
    var ids=scene.Items.Select(i=>i.Layer).Concat(scene.Layers.Select(l=>l.Number)).Concat(scene.Maps.Select(m=>m.Number)).Concat(new[]{0}).Distinct().OrderByDescending(i=>i);
-   foreach(var id in ids)chooser.Items.Add((scene.Layer(id)??new Layer2D{Number=id,Name="Layer "+id}).Copy());
-   var index=NumberBox(d,"Layer number",57,0,Int32.MinValue,Int32.MaxValue);
+   foreach(var id in ids)chooser.Items.Add((scene.Layer(id)??new Layer2D{Number=id,Name=Ui.T("Layer ")+id}).Copy());
+   var index=NumberBox(d,Ui.T("Layer number"),57,0,Int32.MinValue,Int32.MaxValue);
    var name=Put(d,new TextBox(),16,101,337,25);name.BackColor=ink;
-   var show=Put(d,new CheckBox{Text="Visible"},16,140,130,26);
-   var locked=Put(d,new CheckBox{Text="Lock in scene"},166,140,180,26);
-   var alpha=NumberBox(d,"Opacity (%)",186,100,0,100);
-   var px=NumberBox(d,"Parallax X (%)",227,100,-400,400);
-   var py=NumberBox(d,"Parallax Y (%)",268,100,-400,400);
-   var assign=Put(d,new CheckBox{Text="Move selection to this layer",Enabled=pick!=null},16,313,327,25);
-   Put(d,new Label{Text="Choose an existing number or enter a new one to create a layer. 100% follows the world. 0% stays on screen. Parallax applies in play mode."},16,350,338,75).ForeColor=dim;
+   var show=Put(d,new CheckBox{Text=Ui.T("Visible")},16,140,130,26);
+   var locked=Put(d,new CheckBox{Text=Ui.T("Lock in scene")},166,140,180,26);
+   var alpha=NumberBox(d,Ui.T("Opacity (%)"),186,100,0,100);
+   var px=NumberBox(d,Ui.T("Parallax X (%)"),227,100,-400,400);
+   var py=NumberBox(d,Ui.T("Parallax Y (%)"),268,100,-400,400);
+   var assign=Put(d,new CheckBox{Text=Ui.T("Move selection to this layer"),Enabled=pick!=null},16,313,327,25);
+   Put(d,new Label{Text=Ui.T("Choose an existing number or enter a new one to create a layer. 100% follows the world. 0% stays on screen. Parallax applies in play mode.")},16,350,338,75).ForeColor=dim;
    chooser.SelectedIndexChanged+=(s,e)=>{
     var l=(Layer2D)chooser.SelectedItem;
     index.Value=l.Number;name.Text=l.Name;show.Checked=l.Visible;locked.Checked=l.Locked;
     alpha.Value=l.Opacity;px.Value=l.ParallaxX;py.Value=l.ParallaxY;
    };
    chooser.SelectedIndex=Math.Max(0,chooser.Items.Cast<Layer2D>().ToList().FindIndex(a=>a.Number==(pick==null?0:pick.Layer)));
-   Btn(d,"Reset",16,440,129,()=>{
+   Btn(d,Ui.T("Reset"),16,440,129,()=>{
     scene.Layers.RemoveAll(l=>l.Number==(int)index.Value);RefreshScene(pick);Changed();d.Close();
    });
-   d.AcceptButton=Btn(d,"Apply",225,440,128,()=>{
+   d.AcceptButton=Btn(d,Ui.T("Apply"),225,440,128,()=>{
     var layer=scene.Layer((int)index.Value);
     if(layer==null){layer=new Layer2D{Number=(int)index.Value};scene.Layers.Add(layer);}
     layer.Name=name.Text.Trim();layer.Opacity=(int)alpha.Value;layer.ParallaxX=(int)px.Value;layer.ParallaxY=(int)py.Value;
@@ -109,14 +109,14 @@ partial class Studio {
   }
  }
  void SetupWorldCommands(ContextMenuStrip world){
-  Command(world,"Game camera…",CameraDialog);
-  Command(world,"Gravity…",EditGravity);
-  Command(world,"Selected rigid body…",EditBody);
-  var preview=Command(world,"Show camera frame",()=>{previewCamera=!previewCamera;Changed();});
+  Command(world,Ui.T("Game camera…"),CameraDialog);
+  Command(world,Ui.T("Gravity…"),EditGravity);
+  Command(world,Ui.T("Selected rigid body…"),EditBody);
+  var preview=Command(world,Ui.T("Show camera frame"),()=>{previewCamera=!previewCamera;Changed();});
   world.Opening+=(s,e)=>preview.Checked=previewCamera;
-  Command(world,"Layers and parallax…",LayersDialog);
-  Command(world,"Frame selection",FrameSelection,"F");
-  Command(world,"Fit scene",ResetView,"Home");
+  Command(world,Ui.T("Layers and parallax…"),LayersDialog);
+  Command(world,Ui.T("Frame selection"),FrameSelection,"F");
+  Command(world,Ui.T("Fit scene"),ResetView,"Home");
  }
  void PreviewCamera(Graphics g){
   if(!previewCamera||run!=null)return;

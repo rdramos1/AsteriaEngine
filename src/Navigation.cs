@@ -153,7 +153,7 @@ partial class Studio {
       if(jumps>0)heightMax=Math.Max(heightMax,floors[jumps-1]-player.Y-28);
       if(player.X<0||player.X>W||player.Y<0||player.Y>H||score!=completed||score!=mixer.Requests-before)
        throw new InvalidOperationException("Invalid state at seed "+seed+" frame "+frames);
-      if(player.Y+28>448)throw new Exception("Object fell through ground: "+seed+" in "+player.X+","+player.Y);
+      if(player.Y+28>448)throw new Exception("Object fell through ground: "+seed+Ui.T(" in ")+player.X+","+player.Y);
       if(gameCamera.Bounds.Left<-.001f||gameCamera.Bounds.Right>W+.001f||gameCamera.Bounds.Top<-.001f||gameCamera.Bounds.Bottom>H+.001f)
        throw new Exception("Camera exceeded scene: "+seed);
       mixer.Mix(samples);g.ResetTransform();g.ResetClip();Draw(g);
@@ -161,7 +161,7 @@ partial class Studio {
      }
      ClearControls();StepOnce(true);
      if(jumps!=3||score!=6||steps<2||ground<1||result!="Garden lit up!"||heightMax<97||heightMax>140)
-      throw new Exception("Failure at seed "+seed+" in "+player.X+","+player.Y+" collected "+score+" jumps "+jumps+" height "+heightMax);
+      throw new Exception("Failure at seed "+seed+Ui.T(" in ")+player.X+","+player.Y+" collected "+score+" jumps "+jumps+" height "+heightMax);
     }
     ClearControls();StopAudio();StopScripts();run=null;running=null;process.Refresh();
     log.WriteLine(string.Join(",",DateTime.UtcNow.ToString("o"),seed,dim.Width,dim.Height,(int)Math.Round(1/dt),varied?"variable":"fixed",frames,velocity,impulse,heightMax,ground,score,mixer.Requests-before,steps,time.ElapsedMilliseconds,process.PrivateMemorySize64,process.HandleCount,GetGuiResources(process.Handle,0)));

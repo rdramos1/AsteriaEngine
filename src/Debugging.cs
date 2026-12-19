@@ -22,7 +22,7 @@ partial class Studio {
  void ConfigureDebug(Asteria.Behaviour b){
   b.Log=msg=>TraceGame(b.Self.Name+" / "+b.GetType().Name+"  •  "+msg);
   b.send=m=>{
-   if(signals.Count>=1024)throw new InvalidOperationException("Event queue full in "+m.Name);
+   if(signals.Count>=1024)throw new InvalidOperationException(Ui.T("Event queue full in ")+m.Name);
    signals.Enqueue(m);
   };
   b.PauseEditor=reason=>{if(bundle==null){showStats=true;SetPause(true);b.Log(reason);}};
@@ -31,7 +31,7 @@ partial class Studio {
   eventCount=0;
   while(signals.Count!=0){
    var message=signals.Dequeue();
-   if(++eventCount>1024)throw new InvalidOperationException("Over 1024 events per frame. Check for loops in "+message.Name);
+   if(++eventCount>1024)throw new InvalidOperationException(Ui.T("Over 1024 events per frame. Check for loops in ")+message.Name);
    foreach(var component in live){
     if(!physics.ContainsKey(component.Self)||removed.Contains(component.Self))continue;
     try{component.OnEvent(message);}
@@ -41,7 +41,7 @@ partial class Studio {
  }
  void SetPause(bool value){
   paused=mixer.Paused=value;clock.Restart();
-  Message(value?"Paused    •    F6 resume    •    F7 step    •    F8 metrics    •    F9 console    •    F10 objects":"Playing    •    F6 pause");
+  Message(value?Ui.T("Paused    •    F6 resume    •    F7 step    •    F8 metrics    •    F9 console    •    F10 objects"):Ui.T("Playing    •    F6 pause"));
   view.Invalidate();
  }
  bool DebugKey(Keys key){
@@ -52,7 +52,7 @@ partial class Studio {
   if(DebugBinding(key,Keys.F10)){InspectRuntime();return true;}
   if(DebugBinding(key,Keys.F9)){
    bool old=paused;SetPause(true);
-   using(var f=Config("Runtime console",410)){
+   using(var f=Config(Ui.T("Runtime console"),410)){
     f.Width=700;f.MaximizeBox=true;f.FormBorderStyle=FormBorderStyle.Sizable;
     var output=new TextBox{Multiline=true,ReadOnly=true,Dock=DockStyle.Fill,ScrollBars=ScrollBars.Both,WordWrap=false,BackColor=ink,ForeColor=Color.White,
      Text=string.Join(Environment.NewLine,consoleLines)};
@@ -69,8 +69,8 @@ partial class Studio {
   lastPaint=1000.0*(Stopwatch.GetTimestamp()-start)/Stopwatch.Frequency;
   ProfileFrame();if(!paused&&!showStats)return;
   var state=g.Save();g.ResetTransform();g.ResetClip();
-  string info=(paused?"PAUSED    F6 resume    F7 step":"PLAY    F6 pause    F9 console")+"     #"+frameNumber;
-  if(showStats)info+=string.Format("\n{0:0.0} fps   •   logic {1:0.00} ms   •   draw {2:0.00} ms\n{3} objects   •   {4} scripts   •   {5} events\n{6} pairs tested   •   {7} contacts",avgDt>0?1/avgDt:0,lastLogic,lastPaint,run.Count,live.Count,eventCount,physicsChecks,physicsContacts);
+  string info=(paused?Ui.T("PAUSED    F6 resume    F7 step"):Ui.T("PLAY    F6 pause    F9 console"))+"     #"+frameNumber;
+  if(showStats)info+=string.Format(Ui.T("\n{0:0.0} fps   •   logic {1:0.00} ms   •   draw {2:0.00} ms\n{3} objects   •   {4} scripts   •   {5} events\n{6} pairs tested   •   {7} contacts"),avgDt>0?1/avgDt:0,lastLogic,lastPaint,run.Count,live.Count,eventCount,physicsChecks,physicsContacts);
   if(showStats&&consoleLines.Count!=0)info+="\n"+consoleLines.Last();
   int width=Math.Min(view.ClientSize.Width-20,400);
   if(width>0){

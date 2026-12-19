@@ -14,12 +14,12 @@ partial class Studio {
    foreach(var model in p.Prefabs)yield return model.Blueprint;
  }
  Item SpawnRuntime(string name,int x,int y){
-  if(ending||run==null)throw new InvalidOperationException("Scene is closing.");
-  if(pendingObjects.Count>=1024)throw new InvalidOperationException("Limit of 1024 spawns per frame. Check Spawn loops.");
+  if(ending||run==null)throw new InvalidOperationException(Ui.T("Scene is closing."));
+  if(pendingObjects.Count>=1024)throw new InvalidOperationException(Ui.T("Limit of 1024 spawns per frame. Check Spawn loops."));
   var key=(name??"").Replace('\\','/').Trim('/');
   var choices=p.Prefabs.Where(t=>string.Equals(t.Name,key,StringComparison.OrdinalIgnoreCase)||
     string.Equals((t.Folder+"/"+t.Name).Trim('/'),key,StringComparison.OrdinalIgnoreCase)).ToList();
-  if(choices.Count!=1)throw new ArgumentException(choices.Count==0?"Prefab not found: "+key:"Ambiguous prefab. Use folder/name: "+key);
+  if(choices.Count!=1)throw new ArgumentException(choices.Count==0?Ui.T("Prefab not found: ")+key:Ui.T("Ambiguous prefab. Use folder/name: ")+key);
   var item=choices[0].Spawn(Math.Max(0,Math.Min(W,x)),Math.Max(0,Math.Min(H,y)));
   item.Body.Reset();pendingObjects.Add(item);
   return item;

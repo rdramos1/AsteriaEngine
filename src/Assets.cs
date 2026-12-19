@@ -15,7 +15,7 @@ partial class Studio {
  bool HasResource(){return Resource()!=null&&(!(Resource() is string)||(string)Resource()!="");}
  void RefreshMedia(object selected){
   busy=true;
-  sound.Items.Clear();sound.Items.Add("No audio");
+  sound.Items.Clear();sound.Items.Add(Ui.T("No audio"));
   foreach(var a in p.Assets)if(a.Audio)sound.Items.Add(a);
   RefreshTree(selected??"");busy=false;
   RefreshScene(pick);
@@ -23,11 +23,11 @@ partial class Studio {
  }
  void NewPrefab(){
   if(pick==null)return;
-  var text=Ask("Create prefab from selection",pick.Name+" • template");
+  var text=Ask(Ui.T("Create prefab from selection"),pick.Name+Ui.T(" • template"));
   if(text=="")return;
   var model=p.Define(pick,text,Folder());
   RefreshMedia(model);
-  Message("Prefab created. Double-click the thumbnail to create an instance.");
+  Message(Ui.T("Prefab created. Double-click the thumbnail to create an instance."));
  }
  void RevertPrefab(){
   var template=Linked;
@@ -38,33 +38,33 @@ partial class Studio {
  }
  void UpdatePrefab(){
   var template=Linked;if(template==null)return;
-  if(MessageBox.Show(this,"Update instances of "+template.Name+" in every scene?\nNames, positions, rotations and layers are preserved. Other local changes will be replaced.","Apply to prefab",MessageBoxButtons.YesNo,MessageBoxIcon.Question,MessageBoxDefaultButton.Button2)!=DialogResult.Yes)return;
+  if(MessageBox.Show(this,Ui.T("Update instances of ")+template.Name+Ui.T(" in every scene?\nNames, positions, rotations and layers are preserved. Other local changes will be replaced."),Ui.T("Apply to prefab"),MessageBoxButtons.YesNo,MessageBoxIcon.Question,MessageBoxDefaultButton.Button2)!=DialogResult.Yes)return;
   int n=p.Propagate(template,pick);RefreshMedia(template);
-  Message("Template updated in "+n+" other instances.");
+  Message(Ui.T("Template updated in ")+n+Ui.T(" other instances."));
  }
  void DetachPrefab(){
   if(Linked==null)return;pick.PrefabId="";RefreshScene(pick);Changed();
  }
  void RenameResource(){
   object resource=Resource();if(!HasResource())return;
-  string name=Ask("Rename asset",Project.FileNameOf(resource));
+  string name=Ask(Ui.T("Rename asset"),Project.FileNameOf(resource));
   if(name!="")RefreshMedia(p.RenameEntry(resource,name));
  }
  void RemoveResource(){
   var r=Resource();if(!HasResource())return;
   if(p.Uses(r).Count!=0){ShowUses();return;}
-  if(MessageBox.Show(this,"Remove "+Project.FileNameOf(r)+" from the project? The original file stays on disk.","Assets",MessageBoxButtons.YesNo,MessageBoxIcon.Question,MessageBoxDefaultButton.Button2)!=DialogResult.Yes)return;
+  if(MessageBox.Show(this,Ui.T("Remove ")+Project.FileNameOf(r)+Ui.T(" from the project? The original file stays on disk."),Ui.T("Assets"),MessageBoxButtons.YesNo,MessageBoxIcon.Question,MessageBoxDefaultButton.Button2)!=DialogResult.Yes)return;
   StopAudio();preview.Image=thumb.Image=null;p.DeleteEntry(r);RefreshMedia("");
  }
  void ShowUses(){
   object r=Resource();if(!HasResource())return;
   var usage=p.Uses(r);
-  using(var d=Config("References",330)){
+  using(var d=Config(Ui.T("References"),330)){
    Title(d,Project.FileNameOf(r)+"    •    "+usage.Count,14,12,345);
    var list=Put(d,new ListBox{BorderStyle=BorderStyle.None,HorizontalScrollbar=true},14,52,340,250);
    list.BackColor=ink;
    foreach(var hit in usage)list.Items.Add(hit);
-   if(usage.Count==0)list.Items.Add("No project references.");
+   if(usage.Count==0)list.Items.Add(Ui.T("No project references."));
    d.ShowDialog(this);
   }
  }
@@ -79,7 +79,7 @@ partial class Studio {
  void Reimport(){
   var a=Resource() as Asset;var script=Resource() as Source;
   if(a==null&&script==null)return;
-  using(var d=new OpenFileDialog{Title="Replace content and keep references",Filter=script!=null?"C#|*.cs":a.Audio?"WAV PCM|*.wav":"Images|*.png;*.jpg;*.jpeg;*.bmp;*.gif"}){
+  using(var d=new OpenFileDialog{Title=Ui.T("Replace content and keep references"),Filter=script!=null?"C#|*.cs":a.Audio?"WAV PCM|*.wav":Ui.T("Images|*.png;*.jpg;*.jpeg;*.bmp;*.gif")}){
    if(d.ShowDialog(this)!=DialogResult.OK)return;
    if(script!=null){script.Text=File.ReadAllText(d.FileName);RefreshMedia(script);}
    else ReplaceMedia(a,File.ReadAllBytes(d.FileName));
@@ -89,7 +89,7 @@ partial class Studio {
   var r=Resource();var a=r as Asset;var src=r as Source;
   if(src!=null){ExportSource(src,src.Text);return;}
   if(a==null)return;
-  using(var d=new SaveFileDialog{FileName=Path.GetFileName(a.Name),Title="Export copy"}){
+  using(var d=new SaveFileDialog{FileName=Path.GetFileName(a.Name),Title=Ui.T("Export copy")}){
    if(d.ShowDialog(this)==DialogResult.OK)File.WriteAllBytes(d.FileName,a.Data);
   }
  }
@@ -102,7 +102,7 @@ partial class Studio {
   var a=selected as Asset;
   if(a==null||a.Audio){
    var target=scene.Items.OrderBy(o=>o.Layer).LastOrDefault(o=>Selectable(o)&&Hit(o,position));
-   if(target==null){Message("Drop the script or sound onto an object.");return;}
+   if(target==null){Message(Ui.T("Drop the script or sound onto an object."));return;}
    SelectItem(target);
    if(a!=null){pick.Sound=p.Assets.IndexOf(a);SelectItem(pick);Changed();}
    else if(selected is Source)Attach((Source)selected);
@@ -134,28 +134,28 @@ partial class Studio {
   menus.Add(menu);return menu;
  }
  void ContentActions(ContextMenuStrip content){
-  Command(content,"Rename…",RenameResource,"",HasResource);
-  Command(content,"Where is this used?",ShowUses,"",HasResource);
-  Command(content,"Replace content…",Reimport,"",()=>Resource() is Asset||Resource() is Source);
-  Command(content,"Export asset…",SaveResource,"",()=>Resource() is Asset||Resource() is Source);
-  Command(content,"Remove asset",RemoveResource,"",HasResource);
+  Command(content,Ui.T("Rename…"),RenameResource,"",HasResource);
+  Command(content,Ui.T("Where is this used?"),ShowUses,"",HasResource);
+  Command(content,Ui.T("Replace content…"),Reimport,"",()=>Resource() is Asset||Resource() is Source);
+  Command(content,Ui.T("Export asset…"),SaveResource,"",()=>Resource() is Asset||Resource() is Source);
+  Command(content,Ui.T("Remove asset"),RemoveResource,"",HasResource);
  }
  void PrefabActions(ContextMenuStrip list){
-  Command(list,"Create prefab from selection…",NewPrefab,"",()=>pick!=null);
-  Command(list,"Apply to prefab…",UpdatePrefab,"",()=>Linked!=null);
-  Command(list,"Revert to prefab",RevertPrefab,"",()=>Linked!=null);
-  Command(list,"Unlink prefab",DetachPrefab,"",()=>Linked!=null);
+  Command(list,Ui.T("Create prefab from selection…"),NewPrefab,"",()=>pick!=null);
+  Command(list,Ui.T("Apply to prefab…"),UpdatePrefab,"",()=>Linked!=null);
+  Command(list,Ui.T("Revert to prefab"),RevertPrefab,"",()=>Linked!=null);
+  Command(list,Ui.T("Unlink prefab"),DetachPrefab,"",()=>Linked!=null);
  }
  void SetupAssets(ContextMenuStrip edit,ContextMenuStrip content){
   edit.Items.Add(new ToolStripSeparator());PrefabActions(edit);
   content.Items.Add(new ToolStripSeparator());ContentActions(content);
   var local=ExtraMenu();tree.ContextMenuStrip=local;
-  Command(local,"Open / insert",Insert);ContentActions(local);
+  Command(local,Ui.T("Open / insert"),Insert);ContentActions(local);
   tree.NodeMouseClick+=(s,e)=>{if(e.Button==MouseButtons.Right)tree.SelectedNode=e.Node;};
   objects.ContextMenuStrip=ExtraMenu();
   objects.MouseDown+=(s,e)=>{if(e.Button==MouseButtons.Right){int index=objects.IndexFromPoint(e.Location);if(index>=0)objects.SelectedIndex=index;}};
   PrefabActions(objects.ContextMenuStrip);
-  Put(dock,filterLabel,245,7,54,24);filterLabel.Text="Search";filterLabel.ForeColor=dim;filterLabel.TextAlign=ContentAlignment.MiddleRight;
+  Put(dock,filterLabel,245,7,54,24);filterLabel.Text=Ui.T("Search");filterLabel.ForeColor=dim;filterLabel.TextAlign=ContentAlignment.MiddleRight;
   Put(dock,assetFilter,305,8,128,24);assetFilter.BackColor=ink;
   assetFilter.TextChanged+=(s,e)=>FilterCards();
   assetFilter.KeyDown+=(s,e)=>{if(e.KeyCode==Keys.Escape){assetFilter.Clear();e.SuppressKeyPress=true;}};

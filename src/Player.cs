@@ -48,14 +48,14 @@ class Program {
  }
 }";
  void ExportRun(){
-  using(var d=new SaveFileDialog{Filter="Windows game|*.exe",DefaultExt="exe",FileName="MyGame.exe",Title="Build and run • Windows"}){
+  using(var d=new SaveFileDialog{Filter=Ui.T("Windows game|*.exe"),DefaultExt="exe",FileName="MyGame.exe",Title=Ui.T("Build and run • Windows")}){
    if(d.ShowDialog(this)!=DialogResult.OK)return;
-   if(String.Equals(d.FileName,Application.ExecutablePath,StringComparison.OrdinalIgnoreCase))throw new Exception("Choose another name.");
+   if(String.Equals(d.FileName,Application.ExecutablePath,StringComparison.OrdinalIgnoreCase))throw new Exception(Ui.T("Choose another name."));
    var names=p.AllObjects().SelectMany(o=>o.Components).Where(l=>!l.Disabled).Select(l=>Lookup(l.Id)).Where(s=>s!=null).Select(s=>s.Name).Distinct().ToArray();
-   if(names.Length>0&&MessageBox.Show(this,"Compile linked scripts in all scenes and launch the game?\n\n"+string.Join(", ",names)+"\n\nThe game can access files and the network as your user. Only continue with trusted code.","Astéria • Build and run",MessageBoxButtons.YesNo,MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2)!=DialogResult.Yes)return;
+   if(names.Length>0&&MessageBox.Show(this,Ui.T("Compile linked scripts in all scenes and launch the game?\n\n")+string.Join(", ",names)+Ui.T("\n\nThe game can access files and the network as your user. Only continue with trusted code."),Ui.T("Astéria • Build and run"),MessageBoxButtons.YesNo,MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2)!=DialogResult.Yes)return;
    UseWaitCursor=true;
    try{Package(d.FileName);}finally{UseWaitCursor=false;}
-   Message("Game built at "+d.FileName);
+   Message(Ui.T("Game built at ")+d.FileName);
    Process.Start(new ProcessStartInfo(d.FileName){WorkingDirectory=Path.GetDirectoryName(d.FileName),UseShellExecute=true});
   }
  }
@@ -72,7 +72,7 @@ class Program {
     File.Copy(Application.ExecutablePath,engine);args.EmbeddedResources.Add(engine);
     var links=p.AllObjects().SelectMany(o=>o.Components).Where(l=>!l.Disabled).Select(l=>l.Id).Distinct();
     foreach(var id in links){
-     var src=Lookup(id);if(src==null)throw new Exception("Missing C# reference.");
+     var src=Lookup(id);if(src==null)throw new Exception(Ui.T("Missing C# reference."));
      int index=p.Sources.IndexOf(src);
      string dll=Path.Combine(temp,"Script"+index+".dll");
      Build(src.Name,src.Text,dll);args.EmbeddedResources.Add(dll);
@@ -86,7 +86,7 @@ class Program {
     args.EmbeddedResources.Add(data);
     var startup=Launcher;
     if(labCases>0){
-     if(!testing||bundle!=null)throw new InvalidOperationException("Test launch unavailable.");
+     if(!testing||bundle!=null)throw new InvalidOperationException(Ui.T("Test launch unavailable."));
      startup=Launcher.Replace("class Program","class RouteLabLauncher")
       .Replace("if(verify)return (int)engine.GetType(\"AsteriaPlayer\").GetMethod(\"ValidatePackage\").Invoke(null,null);","")
       .Replace("engine.GetType(\"AsteriaPlayer\").GetMethod(\"Launch\").Invoke(null,null);","return (int)engine.GetType(\"RouteLab\").GetMethod(\"Play\").Invoke(null,new object[]{"+labCases+"});")

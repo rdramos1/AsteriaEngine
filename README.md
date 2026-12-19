@@ -32,3 +32,7 @@ The editor requests confirmation before running project scripts. C# has the perm
 - Local games, history, generated binaries and evidence stay outside version control.
 
 To release a patch, edit VERSION, update CHANGELOG.md, build and test both editor and SDK and review the diff. Tag the approved commit with the version prefixed by v. Keep binary names stable.
+
+## Editor language
+
+Choose **Window → Language → Português (Brasil)**. To switch back choose **Janela → Idioma → English**. The editor starts in English unless a preference exists in `%LOCALAPPDATA%\Asteria\editor-language.txt`. Project data, scripts, games, documentation and SDK stay independent of this setting. Existing log entries, compiler diagnostics and system dialogs retain their original or system language.

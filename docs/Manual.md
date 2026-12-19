@@ -72,5 +72,9 @@ Moonlit Cove uses a player boat and independent crystal components. A crystal re
 
 For a separate test directory, launch the editor with --test, --measure, --filters, --stability, --workshop, --crossings or --jumps. The last four accept a positive count. They use built-in examples. Use tools/Audit.ps1 to check a crossings or jumps CSV. Do not compare an automated simulation rate to a monitor frame rate.
 
+## Editor language
+
+Choose **Window → Language → Português (Brasil)**. To switch back choose **Janela → Idioma → English**. The editor starts in English unless a preference exists in `%LOCALAPPDATA%\Asteria\editor-language.txt`. Project data, scripts, games, documentation and SDK stay independent of this setting. Existing log entries, compiler diagnostics and system dialogs retain their original or system language.
+
 
 

@@ -24,11 +24,11 @@ partial class Studio {
   var src=Lookup(crystal.Components.Last().Id);
   if(src!=null)SelectResource(src);
   attached.SelectedIndex=crystal.Components.Count-1;
-  Message("Crystal selected   •   Edit opens C#   •   F5 plays   •   Scene → Show camera frame");
+  Message(Ui.T("Crystal selected   •   Edit opens C#   •   F5 plays   •   Scene → Show camera frame"));
  }
  void ApplyExample(){
-  if(MessageBox.Show(this,"Apply components to Crystal, Mine, Island and Sailboat sprites in this scene? Existing scripts are preserved. Ctrl+Z undoes this action.","Apply demo scripts",MessageBoxButtons.YesNo,MessageBoxIcon.Question)!=DialogResult.Yes)return;
-  int n=p.ScriptedScene(scene,false);RefreshMedia("");SelectCrystal();Message(n+" objects updated. Use Save As to keep the previous project.");
+  if(MessageBox.Show(this,Ui.T("Apply components to Crystal, Mine, Island and Sailboat sprites in this scene? Existing scripts are preserved. Ctrl+Z undoes this action."),Ui.T("Apply demo scripts"),MessageBoxButtons.YesNo,MessageBoxIcon.Question)!=DialogResult.Yes)return;
+  int n=p.ScriptedScene(scene,false);RefreshMedia("");SelectCrystal();Message(n+Ui.T(" objects updated. Use Save As to keep the previous project."));
  }
  void VerifyCrystal(string dir){
   var sample=Project.Example();previewCamera=true;SetProject(sample,null);SelectCrystal();
@@ -67,14 +67,14 @@ partial class Studio {
 partial class Studio {
  void ComponentMenu(){
   if(pick==null)return;
-  using(var d=Config("Components • "+pick.Name,340)){
-   var camera=Put(d,new CheckBox{Text="Camera target / Player",Checked=pick.IsPlayer},14,12,340,32);
-   var control=Put(d,new CheckBox{Text="Keyboard movement",Checked=pick.KeyboardControl||pick.Legacy("Player")&&pick.Components.Count==0},14,52,340,32);
-   var play=Put(d,new CheckBox{Text="Play audio on start",Checked=pick.PlayAtStart||pick.Legacy("Scenery")||pick.Legacy("Player")},14,92,340,32);
-   var legacy=Put(d,new CheckBox{Text="Keep legacy behavior",Enabled=!string.IsNullOrEmpty(pick.LegacyRole),Checked=!pick.ComponentsOnly&&!string.IsNullOrEmpty(pick.LegacyRole)},14,132,340,32);
-   Put(d,new Label{Text="Attach scripts in the inspector. Configure collisions and animation separately."},14,183,338,75).ForeColor=dim;
-   Btn(d,"Rigid body…",14,280,165,EditBody);
-   Btn(d,"Apply",206,280,148,()=>{
+  using(var d=Config(Ui.T("Components • ")+pick.Name,340)){
+   var camera=Put(d,new CheckBox{Text=Ui.T("Camera target / Player"),Checked=pick.IsPlayer},14,12,340,32);
+   var control=Put(d,new CheckBox{Text=Ui.T("Keyboard movement"),Checked=pick.KeyboardControl||pick.Legacy("Player")&&pick.Components.Count==0},14,52,340,32);
+   var play=Put(d,new CheckBox{Text=Ui.T("Play audio on start"),Checked=pick.PlayAtStart||pick.Legacy("Scenery")||pick.Legacy("Player")},14,92,340,32);
+   var legacy=Put(d,new CheckBox{Text=Ui.T("Keep legacy behavior"),Enabled=!string.IsNullOrEmpty(pick.LegacyRole),Checked=!pick.ComponentsOnly&&!string.IsNullOrEmpty(pick.LegacyRole)},14,132,340,32);
+   Put(d,new Label{Text=Ui.T("Attach scripts in the inspector. Configure collisions and animation separately.")},14,183,338,75).ForeColor=dim;
+   Btn(d,Ui.T("Rigid body…"),14,280,165,EditBody);
+   Btn(d,Ui.T("Apply"),206,280,148,()=>{
     pick.CameraTarget=camera.Checked;pick.KeyboardControl=control.Checked;pick.PlayAtStart=play.Checked;pick.ComponentsOnly=!legacy.Checked;
     Changed();d.Close();
    },true);d.ShowDialog(this);
@@ -96,10 +96,10 @@ partial class Studio {
  }
  void UpdateCrystal(){
   var changes=p.Sources.Where(LegacyCrystal).ToList();
-  if(changes.Count==0){Message("No early preview crystal found.");return;}
+  if(changes.Count==0){Message(Ui.T("No early preview crystal found."));return;}
   if(!p.Assets.Any(a=>a.Audio&&(string.Equals(a.Name,"Bell.wav",StringComparison.OrdinalIgnoreCase)||a.Name=="Sino.wav")))
-   throw new InvalidOperationException("Import Bell.wav before updating the crystal.");
-  if(!testing&&MessageBox.Show(this,"Update the original example to use AddScore(1) and PlayAudio(\"Bell.wav\")? All links are preserved. Ctrl+Z undoes this action.","Update crystal",MessageBoxButtons.YesNo,MessageBoxIcon.Question,MessageBoxDefaultButton.Button2)!=DialogResult.Yes)return;
+   throw new InvalidOperationException(Ui.T("Import Bell.wav before updating the crystal."));
+  if(!testing&&MessageBox.Show(this,Ui.T("Update the original example to use AddScore(1) and PlayAudio(\"Bell.wav\")? All links are preserved. Ctrl+Z undoes this action."),Ui.T("Update crystal"),MessageBoxButtons.YesNo,MessageBoxIcon.Question,MessageBoxDefaultButton.Button2)!=DialogResult.Yes)return;
   foreach(var source in changes)source.Text=p.Assets.Any(a=>a.Audio&&string.Equals(a.Name,"Bell.wav",StringComparison.OrdinalIgnoreCase))?Project.CrystalCode:Project.CrystalCode.Replace("Bell.wav","Sino.wav");
   RefreshMedia("");SelectCrystal();Changed();
  }

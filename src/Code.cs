@@ -58,13 +58,13 @@ partial class Studio {
   margin.Anchor=AnchorStyles.Top|AnchorStyles.Bottom|AnchorStyles.Left;
   editor.SetBounds(71,92,773,377);editor.HideSelection=false;
   var find=Put(f,new TextBox{BorderStyle=BorderStyle.FixedSingle},16,55,207,27);find.BackColor=ink;
-  var status=Title(f,"Ctrl+F find   •   F3 next   •   F6 compile",402,53,436);status.ForeColor=dim;
+  var status=Title(f,Ui.T("Ctrl+F find   •   F3 next   •   F6 compile"),402,53,436);status.ForeColor=dim;
   Action<bool> search=back=>{
    bool found=NextCode(editor,find.Text,back);
-   status.Text=found?"Line "+(1+editor.GetLineFromCharIndex(editor.SelectionStart))+"    •    F3 next   /   Shift+F3 previous":"No matches";
+   status.Text=found?Ui.T("Line ")+(1+editor.GetLineFromCharIndex(editor.SelectionStart))+Ui.T("    •    F3 next   /   Shift+F3 previous"):Ui.T("No matches");
   };
-  Btn(f,"Previous",230,50,78,()=>search(true));
-  Btn(f,"Next",314,50,78,()=>search(false));
+  Btn(f,Ui.T("Previous"),230,50,78,()=>search(true));
+  Btn(f,Ui.T("Next"),314,50,78,()=>search(false));
   find.KeyDown+=(s,e)=>{if(e.KeyCode==Keys.Enter){search(e.Shift);e.SuppressKeyPress=true;}};
   log.DoubleClick+=(s,e)=>{
    int line=log.GetLineFromCharIndex(log.SelectionStart);
@@ -79,8 +79,8 @@ partial class Studio {
    }else if(e.KeyCode==Keys.F3)search(e.Shift);
    else if(e.KeyData==Keys.F6)compile.PerformClick();
    else if(e.KeyData==(Keys.Control|Keys.G)){
-    int n;string value=Ask("Go to line",(1+editor.GetLineFromCharIndex(editor.SelectionStart)).ToString());
-    if(int.TryParse(value,out n)&&!GoToCode(editor,n,1))status.Text="Line outside document";
+    int n;string value=Ask(Ui.T("Go to line"),(1+editor.GetLineFromCharIndex(editor.SelectionStart)).ToString());
+    if(int.TryParse(value,out n)&&!GoToCode(editor,n,1))status.Text=Ui.T("Line outside document");
    }else return;
    e.SuppressKeyPress=true;
   };

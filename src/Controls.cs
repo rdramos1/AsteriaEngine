@@ -42,16 +42,16 @@ partial class Studio {
  }
  void ActionDialog(){
   var draft=p.Actions.Select(a=>a.Copy()).ToList();
-  using(var f=Config("Input actions",511)){
+  using(var f=Config(Ui.T("Input actions"),511)){
    f.ClientSize=new Size(744,511);f.KeyPreview=true;
-   Title(f,"Project actions",16,10,260).ForeColor=mint;
+   Title(f,Ui.T("Project actions"),16,10,260).ForeColor=mint;
    var list=Put(f,new ListBox{IntegralHeight=false,BorderStyle=BorderStyle.None,HorizontalScrollbar=true},16,48,332,340);list.BackColor=ink;
-   Title(f,"Name used by Input",370,10,345).ForeColor=mint;
+   Title(f,Ui.T("Name used by Input"),370,10,345).ForeColor=mint;
    var name=Put(f,new TextBox(),370,48,353,30);name.BackColor=ink;
    var primary=Btn(f,"",369,113,272,()=>{});
    var alt=Btn(f,"",369,170,272,()=>{});
-   Title(f,"Primary",369,83,270);
-   Title(f,"Alternate",369,142,270);
+   Title(f,Ui.T("Primary"),369,83,270);
+   Title(f,Ui.T("Alternate"),369,142,270);
    var prompt=Put(f,new Label{TextAlign=ContentAlignment.MiddleCenter},370,218,353,76);prompt.BackColor=ink;prompt.ForeColor=mint;
    var conflicts=Put(f,new Label(),370,305,353,88);conflicts.ForeColor=dim;
    int capture=0;
@@ -63,11 +63,11 @@ partial class Studio {
     name.Text=action==null?"":action.Name;
     primary.Text=action==null?"—":ControlAction.Label(action.Primary);
     alt.Text=action==null?"—":ControlAction.Label(action.Alternate);
-    prompt.Text="Click a binding and press a key.\nClick here for a mouse button. Esc cancels.";
+    prompt.Text=Ui.T("Click a binding and press a key.\nClick here for a mouse button. Esc cancels.");
     conflicts.Text="";
     if(action!=null){
      var others=draft.Where(a=>a!=action&&new[]{a.Primary,a.Alternate}.Any(k=>k!=0&&(k==action.Primary||k==action.Alternate)));
-     conflicts.Text=others.Any()?"Shared with "+String.Join(", ",others.Select(a=>a.Name)):"Two optional bindings per action. F5 to F8 and Esc are reserved for the editor.";
+     conflicts.Text=others.Any()?Ui.T("Shared with ")+String.Join(", ",others.Select(a=>a.Name)):Ui.T("Two optional bindings per action. F5 to F8 and Esc are reserved for the editor.");
     }
    };
    Action<int> refresh=i=>{
@@ -78,11 +78,11 @@ partial class Studio {
    name.TextChanged+=(s,e)=>{if(currentAction()!=null)currentAction().Name=name.Text;};
    name.Leave+=(s,e)=>{if(list.SelectedIndex>=0)refresh(list.SelectedIndex);};
    Action<int> start=which=>{
-    capture=which;prompt.Text="Waiting for input…\nEsc cancels.";f.ActiveControl=null;
+    capture=which;prompt.Text=Ui.T("Waiting for input…\nEsc cancels.");f.ActiveControl=null;
    };
    Action<int> set=value=>{
     if(capture==0||currentAction()==null)return;
-    if(!ControlAction.Allowed(value)){prompt.Text="Reserved key. Choose another.";return;}
+    if(!ControlAction.Allowed(value)){prompt.Text=Ui.T("Reserved key. Choose another.");return;}
     if(capture==1)currentAction().Primary=value;else currentAction().Alternate=value;
     refresh(list.SelectedIndex);
    };
@@ -98,19 +98,19 @@ partial class Studio {
     set((int)e.KeyCode);
    };
    prompt.MouseDown+=(s,e)=>set((int)MouseKey(e.Button));
-   Btn(f,"Clear",647,113,76,()=>{capture=1;set(0);});
-   Btn(f,"Clear",647,170,76,()=>{capture=2;set(0);});
-   Btn(f,"+ New action",16,402,152,()=>{
+   Btn(f,Ui.T("Clear"),647,113,76,()=>{capture=1;set(0);});
+   Btn(f,Ui.T("Clear"),647,170,76,()=>{capture=2;set(0);});
+   Btn(f,Ui.T("+ New action"),16,402,152,()=>{
     int n=draft.Count+1;while(draft.Any(a=>a.Name=="Action "+n))n++;
     draft.Add(new ControlAction("Action "+n,Keys.None));refresh(draft.Count-1);name.Focus();name.SelectAll();
    });
-   Btn(f,"Remove",176,402,172,()=>{int i=list.SelectedIndex;if(i>=0){draft.RemoveAt(i);refresh(i);}});
-   Btn(f,"Restore defaults",369,402,172,()=>{draft=ControlAction.Defaults().ToList();refresh(0);});
-   Btn(f,"Cancel",431,460,136,()=>f.Close());
-   Btn(f,"Apply",576,460,147,()=>{
+   Btn(f,Ui.T("Remove"),176,402,172,()=>{int i=list.SelectedIndex;if(i>=0){draft.RemoveAt(i);refresh(i);}});
+   Btn(f,Ui.T("Restore defaults"),369,402,172,()=>{draft=ControlAction.Defaults().ToList();refresh(0);});
+   Btn(f,Ui.T("Cancel"),431,460,136,()=>f.Close());
+   Btn(f,Ui.T("Apply"),576,460,147,()=>{
     var names=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
     if(draft.Count>256||draft.Any(a=>String.IsNullOrWhiteSpace(a.Name)||!names.Add(a.Name.Trim())))
-     throw new InvalidOperationException("Use up to 256 unique nonempty names.");
+     throw new InvalidOperationException(Ui.T("Use up to 256 unique nonempty names."));
     foreach(var a in draft)a.Name=a.Name.Trim();
     p.Actions=draft.ToArray();Changed();f.Close();
    },true);

@@ -14,7 +14,7 @@ partial class Studio {
   var matches=p.Assets.Where(a=>a.Audio&&
    (String.Equals(a.Name,key,StringComparison.OrdinalIgnoreCase)||
    String.Equals((a.Folder+"/"+a.Name).Trim('/'),key,StringComparison.OrdinalIgnoreCase))).ToList();
-  if(matches.Count!=1){Message("Missing or ambiguous sound • "+key);return false;}
+  if(matches.Count!=1){Message(Ui.T("Missing or ambiguous sound • ")+key);return false;}
   mixer.Play(matches[0],channel,volume,loop,pan,testing);return true;
  }
  void PlayItem(Item o){
@@ -22,16 +22,16 @@ partial class Studio {
    mixer.Play(p.Assets[o.Sound],o.SoundChannel,o.SoundVolume*.01f,o.SoundLoop,0,testing);
  }
  void MixDialog(){
-  using(var d=Config("Audio mixer",363)){
+  using(var d=Config(Ui.T("Audio mixer"),363)){
    var m=p.Mixer.Copy();
-   var master=NumberBox(d,"Master (%)",16,m.Master,0,100);
-   var effects=NumberBox(d,"Effects",58,m.Effects,0,100);
-   var music=NumberBox(d,"Music",100,m.Music,0,100);
-   var ambience=NumberBox(d,"Ambience",142,m.Ambience,0,100);
-   var ui=NumberBox(d,"Interface",184,m.Interface,0,100);
-   var mute=Put(d,new CheckBox{Text="Mute project",Checked=m.Muted},16,231,310,32);
-   Btn(d,"Stop all",16,297,120,StopAudio);
-   d.AcceptButton=Btn(d,"Apply",211,297,139,()=>{
+   var master=NumberBox(d,Ui.T("Master (%)"),16,m.Master,0,100);
+   var effects=NumberBox(d,Ui.T("Effects"),58,m.Effects,0,100);
+   var music=NumberBox(d,Ui.T("Music"),100,m.Music,0,100);
+   var ambience=NumberBox(d,Ui.T("Ambience"),142,m.Ambience,0,100);
+   var ui=NumberBox(d,Ui.T("Interface"),184,m.Interface,0,100);
+   var mute=Put(d,new CheckBox{Text=Ui.T("Mute project"),Checked=m.Muted},16,231,310,32);
+   Btn(d,Ui.T("Stop all"),16,297,120,StopAudio);
+   d.AcceptButton=Btn(d,Ui.T("Apply"),211,297,139,()=>{
     m.Master=(int)master.Value;m.Effects=(int)effects.Value;m.Music=(int)music.Value;
     m.Ambience=(int)ambience.Value;m.Interface=(int)ui.Value;m.Muted=mute.Checked;
     p.Mixer=m;mixer.Levels=m.Copy();Changed();d.Close();
@@ -40,19 +40,19 @@ partial class Studio {
  }
  void SoundDialog(){
   if(pick==null)return;
-  using(var d=Config("Optional audio source",312)){
+  using(var d=Config(Ui.T("Optional audio source"),312)){
    var list=Put(d,new GraphiteCombo(),16,18,332,28);InitList(list);
-   list.Items.Add("No fixed source");foreach(var a in p.Assets.Where(a=>a.Audio))list.Items.Add(a);
+   list.Items.Add(Ui.T("No fixed source"));foreach(var a in p.Assets.Where(a=>a.Audio))list.Items.Add(a);
    list.SelectedIndex=pick.Sound<0?0:list.Items.IndexOf(p.Assets[pick.Sound]);
    var bus=Put(d,new GraphiteCombo(),16,66,332,28);InitList(bus);
-   bus.Items.AddRange(new[]{"Effects","Music","Ambience","Interface"});bus.SelectedIndex=(int)pick.SoundChannel;
-   var volume=NumberBox(d,"Volume (%)",110,pick.SoundVolume,0,100);
-   var repeat=Put(d,new CheckBox{Text="Loop",Checked=pick.SoundLoop},16,152,150,30);
-   var auto=Put(d,new CheckBox{Text="Play on start",Checked=pick.PlayAtStart},165,152,180,30);
-   Put(d,new Label{Text="Scripts can call PlayAudio without assigning a fixed source."},16,191,325,48).ForeColor=dim;
-   Btn(d,"Listen",16,252,96,()=>{var a=list.SelectedItem as Asset;if(a!=null)mixer.Play(a,(Asteria.AudioChannel)bus.SelectedIndex,(int)volume.Value*.01f,false,0,testing);});
-   Btn(d,"Stop",119,252,96,StopAudio);
-   Btn(d,"Apply",224,252,124,()=>{
+   bus.Items.AddRange(new[]{Ui.T("Effects"),Ui.T("Music"),Ui.T("Ambience"),Ui.T("Interface")});bus.SelectedIndex=(int)pick.SoundChannel;
+   var volume=NumberBox(d,Ui.T("Volume (%)"),110,pick.SoundVolume,0,100);
+   var repeat=Put(d,new CheckBox{Text=Ui.T("Loop"),Checked=pick.SoundLoop},16,152,150,30);
+   var auto=Put(d,new CheckBox{Text=Ui.T("Play on start"),Checked=pick.PlayAtStart},165,152,180,30);
+   Put(d,new Label{Text=Ui.T("Scripts can call PlayAudio without assigning a fixed source.")},16,191,325,48).ForeColor=dim;
+   Btn(d,Ui.T("Listen"),16,252,96,()=>{var a=list.SelectedItem as Asset;if(a!=null)mixer.Play(a,(Asteria.AudioChannel)bus.SelectedIndex,(int)volume.Value*.01f,false,0,testing);});
+   Btn(d,Ui.T("Stop"),119,252,96,StopAudio);
+   Btn(d,Ui.T("Apply"),224,252,124,()=>{
     pick.Sound=p.Assets.IndexOf(list.SelectedItem as Asset);pick.SoundChannel=(Asteria.AudioChannel)bus.SelectedIndex;
     pick.SoundVolume=(int)volume.Value;pick.SoundLoop=repeat.Checked;pick.PlayAtStart=auto.Checked;
     SelectItem(pick);Changed();d.Close();

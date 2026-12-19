@@ -8,14 +8,14 @@ using System.Xml.Serialization;
 
 partial class Studio {
  void SceneTools(ContextMenuStrip world){
-  Command(world,"Duplicate scene",()=>{ExitPaint();p.DuplicateLevel();ResetView();RefreshScenes();Changed();});
-  var start=Command(world,"Start exported game here",()=>{p.StartScene=p.Active;Changed();Message("Exported game will start in "+scene.Name);});
-  var auto=Command(world,"Start in scene open at export",()=>{p.StartScene=-1;Changed();});
+  Command(world,Ui.T("Duplicate scene"),()=>{ExitPaint();p.DuplicateLevel();ResetView();RefreshScenes();Changed();});
+  var start=Command(world,Ui.T("Start exported game here"),()=>{p.StartScene=p.Active;Changed();Message(Ui.T("Exported game will start in ")+scene.Name);});
+  var auto=Command(world,Ui.T("Start in scene open at export"),()=>{p.StartScene=-1;Changed();});
   world.Opening+=(s,e)=>{start.Checked=p.StartScene==p.Active;auto.Checked=p.StartScene<0;};
-  Command(world,"Move scene earlier",()=>ReorderScene(-1),"",()=>p.Active>0);
-  Command(world,"Move scene later",()=>ReorderScene(1),"",()=>p.Active+1<p.Scenes.Count);
-  Command(world,"Delete scene…",()=>{
-   if(MessageBox.Show(this,"Delete "+scene.Name+"? Check LoadScene calls in scripts. You can undo this edit.","Delete scene",MessageBoxButtons.YesNo,MessageBoxIcon.Question,MessageBoxDefaultButton.Button2)!=DialogResult.Yes)return;
+  Command(world,Ui.T("Move scene earlier"),()=>ReorderScene(-1),"",()=>p.Active>0);
+  Command(world,Ui.T("Move scene later"),()=>ReorderScene(1),"",()=>p.Active+1<p.Scenes.Count);
+  Command(world,Ui.T("Delete scene…"),()=>{
+   if(MessageBox.Show(this,Ui.T("Delete ")+scene.Name+Ui.T("? Check LoadScene calls in scripts. You can undo this edit."),Ui.T("Delete scene"),MessageBoxButtons.YesNo,MessageBoxIcon.Question,MessageBoxDefaultButton.Button2)!=DialogResult.Yes)return;
    ExitPaint();p.RemoveLevel(p.Active);ResetView();RefreshScenes();Changed();
   },"",()=>p.Scenes.Count>1);
   world.Items.Add(new ToolStripSeparator());

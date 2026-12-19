@@ -11,7 +11,7 @@ partial class Studio {
  void OpenGardens(){
   if(!Confirm())return;
   SetProject(Project.Gardens(),null);SelectItem(scene.Items.First(o=>o.IsPlayer));
-  Message("Sky Gardens  •  F5  •  Left and right to move  •  Space or Z to jump");
+  Message(Ui.T("Sky Gardens  •  F5  •  Left and right to move  •  Space or Z to jump"));
  }
  void VerifyGardens(string dir){
   SetProject(Project.Gardens(),null);

@@ -21,21 +21,21 @@ partial class Studio {
  void AnimationEditor(){
   if(pick==null)return;
   var draft=pick.Copy();draft.StopAnimation();
-  using(var d=Config("Animation • "+pick.Name,550))
+  using(var d=Config(Ui.T("Animation • ")+pick.Name,550))
   using(var timerPreview=new Timer{Interval=20}){
    d.ClientSize=new Size(766,550);
-   Title(d,"Clips",14,12,155).ForeColor=mint;
+   Title(d,Ui.T("Clips"),14,12,155).ForeColor=mint;
    var clips=Put(d,new GraphiteCombo(),14,46,196,28);InitList(clips);
    var name=Put(d,new TextBox(),14,86,196,26);name.BackColor=ink;
-   var loop=Put(d,new CheckBox{Text="Loop"},14,125,94,28);
-   var bounce=Put(d,new CheckBox{Text="Ping-pong"},106,125,108,28);
-   var start=Put(d,new CheckBox{Text="Play on start"},14,161,200,28);
+   var loop=Put(d,new CheckBox{Text=Ui.T("Loop")},14,125,94,28);
+   var bounce=Put(d,new CheckBox{Text=Ui.T("Ping-pong")},106,125,108,28);
+   var start=Put(d,new CheckBox{Text=Ui.T("Play on start")},14,161,200,28);
    var box=Put(d,new Surface(),228,46,284,225);box.BackColor=ink;
    var caption=Title(d,"",229,275,285);
    var frames=Put(d,new ListBox{BorderStyle=BorderStyle.None,IntegralHeight=false,HorizontalScrollbar=true},528,46,223,225);frames.BackColor=ink;
-   Title(d,"Sequence",528,12,180).ForeColor=mint;
-   Title(d,"Preview",228,12,215).ForeColor=mint;
-   Title(d,"Frame source",14,314,196).ForeColor=mint;
+   Title(d,Ui.T("Sequence"),528,12,180).ForeColor=mint;
+   Title(d,Ui.T("Preview"),228,12,215).ForeColor=mint;
+   Title(d,Ui.T("Frame source"),14,314,196).ForeColor=mint;
    var images=Put(d,new GraphiteCombo(),14,347,264,28);InitList(images);
    foreach(var a in p.Assets.Where(a=>!a.Audio))images.Items.Add(a);
    images.SelectedItem=p.Assets[pick.Art];
@@ -43,9 +43,9 @@ partial class Studio {
     Title(d,label,x,314,112);
     return Put(d,new NumericUpDown{Minimum=min,Maximum=max,Value=value},x,347,96,25);
    };
-   var cols=number("Columns",293,1,1024,1);
-   var rows=number("Rows",402,1,1024,1);
-   var duration=number("Duration (ms)",514,8,60000,100);
+   var cols=number(Ui.T("Columns"),293,1,1024,1);
+   var rows=number(Ui.T("Rows"),402,1,1024,1);
+   var duration=number(Ui.T("Duration (ms)"),514,8,60000,100);
    var currentClip=(SpriteClip)null;
    bool updating=false;
    Action stop=()=>{timerPreview.Stop();draft.StopAnimation();};
@@ -74,7 +74,7 @@ partial class Studio {
     if(currentClip==null)return;
     string value=name.Text.Trim();
     if(value==""||draft.Clips.Any(c=>c!=currentClip&&String.Equals(c.Name,value,StringComparison.OrdinalIgnoreCase)))
-     throw new InvalidOperationException("Use a unique clip name.");
+     throw new InvalidOperationException(Ui.T("Use a unique clip name."));
     if(draft.DefaultClip==currentClip.Name)draft.DefaultClip=value;
     currentClip.Name=value;
    };
@@ -88,7 +88,7 @@ partial class Studio {
     stop();duration.Value=currentClip.Frames[frames.SelectedIndex].Duration;box.Invalidate();
    };
    box.Paint+=(s,e)=>{
-    if(currentClip==null||currentClip.Frames.Count==0){caption.Text="Add an image or sheet";return;}
+    if(currentClip==null||currentClip.Frames.Count==0){caption.Text=Ui.T("Add an image or sheet");return;}
     int index=timerPreview.Enabled?draft.FrameIndex:Math.Max(0,frames.SelectedIndex);
     var f=currentClip.Frames[Math.Min(index,currentClip.Frames.Count-1)];var img=mediaById[f.AssetId].Image;
     var src=f.Region(img);if(src.Width<1||src.Height<1)return;
@@ -97,17 +97,17 @@ partial class Studio {
     e.Graphics.InterpolationMode=System.Drawing.Drawing2D.InterpolationMode.NearestNeighbor;
     e.Graphics.PixelOffsetMode=System.Drawing.Drawing2D.PixelOffsetMode.Half;
     e.Graphics.DrawImage(img,new Rectangle((box.Width-w)/2,(box.Height-h)/2,w,h),src,GraphicsUnit.Pixel);
-    caption.Text="Frame "+(index+1)+" of "+currentClip.Frames.Count+"    •    "+f.Duration+" ms";
+    caption.Text=Ui.T("Frame ")+(index+1)+Ui.T(" of ")+currentClip.Frames.Count+"    •    "+f.Duration+" ms";
    };
    Action create=()=>{
     stop();int n=draft.Clips.Count+1;while(draft.Clips.Any(c=>c.Name=="Clip "+n))n++;
     var clip=new SpriteClip{Name="Clip "+n};draft.Clips.Add(clip);
     if(draft.Clips.Count==1)draft.DefaultClip=clip.Name;refresh(clip);
    };
-   Btn(d,"+ New",14,204,92,create);
-   Btn(d,"Delete",112,204,98,()=>{stop();if(currentClip==null)return;if(draft.DefaultClip==currentClip.Name)draft.DefaultClip="";draft.Clips.Remove(currentClip);refresh(draft.Clips.FirstOrDefault());});
+   Btn(d,Ui.T("+ New"),14,204,92,create);
+   Btn(d,Ui.T("Delete"),112,204,98,()=>{stop();if(currentClip==null)return;if(draft.DefaultClip==currentClip.Name)draft.DefaultClip="";draft.Clips.Remove(currentClip);refresh(draft.Clips.FirstOrDefault());});
    var watch=new System.Diagnostics.Stopwatch();
-   Btn(d,"▶   Preview / pause",14,248,196,()=>{
+   Btn(d,Ui.T("▶   Preview / pause"),14,248,196,()=>{
     if(timerPreview.Enabled){int idx=draft.FrameIndex;stop();frames.SelectedIndex=idx;return;}
     if(currentClip==null||!draft.PlayAnimation(currentClip.Name,true))return;
     watch.Restart();timerPreview.Start();
@@ -122,22 +122,22 @@ partial class Studio {
     stop();var f=currentClip.Frames[i];currentClip.Frames.RemoveAt(i);currentClip.Frames.Insert(i+step,f);fill(i+step);
    };
    Btn(d,"↑",528,278,49,()=>shift(-1));Btn(d,"↓",582,278,49,()=>shift(1));
-   Btn(d,"Remove",637,278,114,()=>{int i=frames.SelectedIndex;if(i>=0){stop();currentClip.Frames.RemoveAt(i);fill(i);}});
+   Btn(d,Ui.T("Remove"),637,278,114,()=>{int i=frames.SelectedIndex;if(i>=0){stop();currentClip.Frames.RemoveAt(i);fill(i);}});
    Action<bool> append=sheet=>{
     if(currentClip==null)create();
     var a=images.SelectedItem as Asset;if(a==null)return;
     int w=sheet?(int)cols.Value:1,h=sheet?(int)rows.Value:1;
-    if(w*h+currentClip.Frames.Count>4096||w>a.Image.Width||h>a.Image.Height)throw new Exception("The grid exceeds the image or the 4096-frame limit.");
+    if(w*h+currentClip.Frames.Count>4096||w>a.Image.Width||h>a.Image.Height)throw new Exception(Ui.T("The grid exceeds the image or the 4096-frame limit."));
     stop();int ix=currentClip.Frames.Count;
     for(int r=0;r<h;r++)for(int col=0;col<w;col++)currentClip.Frames.Add(new SpriteFrame{AssetId=a.ResourceId,Column=col,Row=r,Columns=w,Rows=h,Duration=(int)duration.Value});
     fill(ix);
    };
-   Btn(d,"+ Image",14,388,130,()=>append(false));Btn(d,"+ Entire sheet",150,388,170,()=>append(true));
-   Btn(d,"Current duration",325,388,160,()=>{int i=frames.SelectedIndex;if(i>=0){currentClip.Frames[i].Duration=(int)duration.Value;fill(i);}});
-   Btn(d,"Set all durations",491,388,183,()=>{if(currentClip!=null){foreach(var f in currentClip.Frames)f.Duration=(int)duration.Value;fill(0);}});
-   Put(d,new Label{Text="Sheets are read row by row. Enter the number of columns and rows. Use the list to reorder frames and set timing."},14,436,730,46).ForeColor=dim;
-   Btn(d,"Cancel",472,503,124,()=>d.Close());
-   Btn(d,"Apply",604,503,147,()=>{
+   Btn(d,Ui.T("+ Image"),14,388,130,()=>append(false));Btn(d,Ui.T("+ Entire sheet"),150,388,170,()=>append(true));
+   Btn(d,Ui.T("Current duration"),325,388,160,()=>{int i=frames.SelectedIndex;if(i>=0){currentClip.Frames[i].Duration=(int)duration.Value;fill(i);}});
+   Btn(d,Ui.T("Set all durations"),491,388,183,()=>{if(currentClip!=null){foreach(var f in currentClip.Frames)f.Duration=(int)duration.Value;fill(0);}});
+   Put(d,new Label{Text=Ui.T("Sheets are read row by row. Enter the number of columns and rows. Use the list to reorder frames and set timing.")},14,436,730,46).ForeColor=dim;
+   Btn(d,Ui.T("Cancel"),472,503,124,()=>d.Close());
+   Btn(d,Ui.T("Apply"),604,503,147,()=>{
     rename();p.CheckFrames(draft);pick.Clips=draft.Clips;pick.DefaultClip=draft.DefaultClip;pick.StopAnimation();Changed();d.Close();
    },true);
    if(draft.Clips.Count==0)create();else refresh(draft.Clips.FirstOrDefault(c=>c.Name==draft.DefaultClip)??draft.Clips[0]);

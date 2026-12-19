@@ -13,7 +13,7 @@ partial class Studio {
  string diagnostics;
  static bool Supported(Type t){return t==typeof(int)||t==typeof(float)||t==typeof(double)||t==typeof(bool)||t==typeof(string);}
  static object ConvertField(Type type,string value){
-  if(!Supported(type))throw new Exception("Unsupported field type.");
+  if(!Supported(type))throw new Exception(Ui.T("Unsupported field type."));
   return Convert.ChangeType(value,type,CultureInfo.InvariantCulture);
  }
  Type Build(string name,string text,string dest=null){
@@ -30,7 +30,7 @@ partial class Studio {
    diagnostics=string.Join(Environment.NewLine,r.Errors.Cast<CompilerError>().Select(e=>name+" ("+e.Line+","+e.Column+") "+e.ErrorNumber+" "+e.ErrorText));
    if(r.Errors.HasErrors)throw new Exception(diagnostics);
    var candidates=(dest==null?r.CompiledAssembly:Assembly.Load(System.IO.File.ReadAllBytes(dest))).GetExportedTypes().Where(t=>typeof(Asteria.Behaviour).IsAssignableFrom(t)&&!t.IsAbstract&&!t.ContainsGenericParameters).ToArray();
-   if(candidates.Length!=1||candidates[0].GetConstructor(Type.EmptyTypes)==null)throw new Exception(name+" requires a public concrete Behaviour class with a public parameterless constructor.");
+   if(candidates.Length!=1||candidates[0].GetConstructor(Type.EmptyTypes)==null)throw new Exception(name+Ui.T(" requires a public concrete Behaviour class with a public parameterless constructor."));
    if(dest==null)RememberType(name,text,candidates[0]);
    return candidates[0];
   }
@@ -42,7 +42,7 @@ partial class Studio {
   foreach(var item in ScriptScope(current))foreach(var link in item.Components){
    if(link.Disabled)continue;
    var src=Lookup(link.Id);
-   if(src==null)throw new Exception("Script not found in "+item.Name);
+   if(src==null)throw new Exception(Ui.T("Script not found in ")+item.Name);
    try{
     if(!types.ContainsKey(src.Id))types[src.Id]=bundle==null?Build(src.Name,src.Text):Packed(src);
    }catch(Exception e){throw new Exception(item.Name+" • "+e.Message);}
@@ -62,7 +62,7 @@ partial class Studio {
    b.PlaySound=()=>PlayItem(item);
    foreach(var setting in link.Fields){
     var field=t.GetField(setting.Name,BindingFlags.Public|BindingFlags.Instance);
-    if(field==null||field.IsInitOnly)throw new Exception(t.Name+" • check Fields for "+item.Name+" ("+setting.Name+")");
+    if(field==null||field.IsInitOnly)throw new Exception(t.Name+Ui.T(" • check Fields for ")+item.Name+" ("+setting.Name+")");
     field.SetValue(b,ConvertField(field.FieldType,setting.Value));
    }
    live.Add(b);
@@ -77,7 +77,7 @@ partial class Studio {
   var names=ScriptScope(target).SelectMany(o=>o.Components).Where(l=>!l.Disabled).Select(l=>Lookup(l.Id)).Where(s=>s!=null).Select(s=>s.Name).Distinct().ToArray();
   if(!target.Items.Any(o=>o.Components.Any(l=>!l.Disabled)))return true;
   if(testing)throw new InvalidOperationException("Tests cannot authorize loaded projects.");
-  return MessageBox.Show(this,"Run C# in "+target.Name+" and available prefabs?\n\n"+string.Join(", ",names)+"\n\nCode runs with your account permissions, including file and network access. There is no sandbox. Only continue if you have reviewed and trust every script.","Astéria Engine @VERSION@ • Allow local execution",MessageBoxButtons.YesNo,MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2)==DialogResult.Yes;
+  return MessageBox.Show(this,Ui.T("Run C# in ")+target.Name+Ui.T(" and available prefabs?\n\n")+string.Join(", ",names)+Ui.T("\n\nCode runs with your account permissions, including file and network access. There is no sandbox. Only continue if you have reviewed and trust every script."),Ui.T("Astéria Engine @VERSION@ • Allow local execution"),MessageBoxButtons.YesNo,MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2)==DialogResult.Yes;
  }
  void Frame(float dt){
   SampleControls(dt);

@@ -23,37 +23,37 @@ partial class Studio {
 }
 partial class Studio {
  void EditGravity(){
-  using(var f=Config("Scene gravity",196)){
-   var gx=NumberBox(f,"Horizontal • px/s²",15,current.GravityX,-50000,50000);
-   var gy=NumberBox(f,"Vertical • px/s²",55,current.GravityY,-50000,50000);
-   Title(f,"Only affects dynamic bodies.",96,95,265);
-   f.AcceptButton=Btn(f,"Apply",225,146,125,()=>{current.GravityX=(int)gx.Value;current.GravityY=(int)gy.Value;Changed();f.Close();},true);
+  using(var f=Config(Ui.T("Scene gravity"),196)){
+   var gx=NumberBox(f,Ui.T("Horizontal • px/s²"),15,current.GravityX,-50000,50000);
+   var gy=NumberBox(f,Ui.T("Vertical • px/s²"),55,current.GravityY,-50000,50000);
+   Title(f,Ui.T("Only affects dynamic bodies."),96,95,265);
+   f.AcceptButton=Btn(f,Ui.T("Apply"),225,146,125,()=>{current.GravityX=(int)gx.Value;current.GravityY=(int)gy.Value;Changed();f.Close();},true);
    f.ShowDialog(this);
   }
  }
  void EditBody(){
   if(pick==null)return;
   var b=pick.Body;
-  using(var f=Config("Rigid body  /  "+pick.Name,555)){
-   Title(f,"Motion",16,10,130);Title(f,"Shape",200,10,140);
+  using(var f=Config(Ui.T("Rigid body  /  ")+pick.Name,555)){
+   Title(f,Ui.T("Motion"),16,10,130);Title(f,Ui.T("Shape"),200,10,140);
    var mode=Put(f,new ComboBox{DropDownStyle=ComboBoxStyle.DropDownList},16,42,166,30);
-   mode.Items.AddRange(new string[]{"Manual","Kinematic","Dynamic"});mode.SelectedIndex=(int)b.Mode;
+   mode.Items.AddRange(new string[]{"Manual",Ui.T("Kinematic"),Ui.T("Dynamic")});mode.SelectedIndex=(int)b.Mode;
    var shape=Put(f,new ComboBox{DropDownStyle=ComboBoxStyle.DropDownList},200,42,150,30);
-   shape.Items.AddRange(new string[]{"Box","Circle"});shape.SelectedIndex=(int)b.Shape;
-   var x=NumberBox(f,"Velocity X • px/s",84,b.InitialX,-100000,100000);
-   var y=NumberBox(f,"Velocity Y • px/s",122,b.InitialY,-100000,100000);
-   var g=NumberBox(f,"Gravity (%)",160,b.GravityScale,-2000,2000);
-   var m=NumberBox(f,"Mass (100 = 1)",198,b.Mass,1,100000);
-   var drag=NumberBox(f,"Drag (100 = 1/s)",236,b.Drag,0,10000);
-   var bounce=NumberBox(f,"Bounce (%)",274,b.Bounce,0,100);
-   var group=NumberBox(f,"Collision group",312,b.Group,0,15);
-   var mask=NumberBox(f,"Group mask",350,b.Mask,0,65535);
-   var bounds=Put(f,new CheckBox{Text="Keep entire collider inside scene",Checked=b.ClampCollider},16,392,335,30);
-   var ignore=Put(f,new CheckBox{Text="Ignore solid tiles",Checked=b.IgnoreTiles},16,426,335,30);
-   Put(f,new Label{Text="Enable Collidable to detect other bodies."},16,464,340,35).ForeColor=dim;
+   shape.Items.AddRange(new string[]{Ui.T("Box"),Ui.T("Circle")});shape.SelectedIndex=(int)b.Shape;
+   var x=NumberBox(f,Ui.T("Velocity X • px/s"),84,b.InitialX,-100000,100000);
+   var y=NumberBox(f,Ui.T("Velocity Y • px/s"),122,b.InitialY,-100000,100000);
+   var g=NumberBox(f,Ui.T("Gravity (%)"),160,b.GravityScale,-2000,2000);
+   var m=NumberBox(f,Ui.T("Mass (100 = 1)"),198,b.Mass,1,100000);
+   var drag=NumberBox(f,Ui.T("Drag (100 = 1/s)"),236,b.Drag,0,10000);
+   var bounce=NumberBox(f,Ui.T("Bounce (%)"),274,b.Bounce,0,100);
+   var group=NumberBox(f,Ui.T("Collision group"),312,b.Group,0,15);
+   var mask=NumberBox(f,Ui.T("Group mask"),350,b.Mask,0,65535);
+   var bounds=Put(f,new CheckBox{Text=Ui.T("Keep entire collider inside scene"),Checked=b.ClampCollider},16,392,335,30);
+   var ignore=Put(f,new CheckBox{Text=Ui.T("Ignore solid tiles"),Checked=b.IgnoreTiles},16,426,335,30);
+   Put(f,new Label{Text=Ui.T("Enable Collidable to detect other bodies.")},16,464,340,35).ForeColor=dim;
    Action refresh=()=>{g.Enabled=m.Enabled=drag.Enabled=mode.SelectedIndex==2;x.Enabled=y.Enabled=bounce.Enabled=mode.SelectedIndex!=0;};
    mode.SelectedIndexChanged+=(s,e)=>refresh();refresh();
-   f.AcceptButton=Btn(f,"Apply",225,505,125,()=>{
+   f.AcceptButton=Btn(f,Ui.T("Apply"),225,505,125,()=>{
     b.Mode=(Asteria.BodyMode)mode.SelectedIndex;b.Shape=(Asteria.ColliderKind)shape.SelectedIndex;
     b.InitialX=(int)x.Value;b.InitialY=(int)y.Value;b.GravityScale=(int)g.Value;b.Mass=(int)m.Value;
     b.Drag=(int)drag.Value;b.Bounce=(int)bounce.Value;b.Group=(int)group.Value;b.Mask=(int)mask.Value;

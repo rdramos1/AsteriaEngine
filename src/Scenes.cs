@@ -15,13 +15,13 @@ partial class Studio {
  readonly CheckBox solidToggle=new CheckBox();
  Button boxButton;
  void SetupCollision(){
-  Put(right,solidToggle,103,6,95,27);solidToggle.Text="Collidable";
-  boxButton=Btn(right,"Collider…",198,4,82,EditBox);
+  Put(right,solidToggle,103,6,95,27);solidToggle.Text=Ui.T("Collidable");
+  boxButton=Btn(right,Ui.T("Collider…"),198,4,82,EditBox);
   solidToggle.CheckedChanged+=(s,e)=>{
    if(editing||busy||pick==null)return;
    pick.Collidable=solidToggle.Checked;Changed();
   };
-  hints.SetToolTip(solidToggle,"Enables collisions. Triggers detect contact without blocking.");
+  hints.SetToolTip(solidToggle,Ui.T("Enables collisions. Triggers detect contact without blocking."));
  }
  NumericUpDown NumberBox(Form f,string label,int y,int value,int min,int max){
   Title(f,label,16,y,200);
@@ -33,16 +33,16 @@ partial class Studio {
  }
  void EditBox(){
   if(pick==null)return;
-  using(var f=Config("Collider • "+pick.Name,338)){
-   var active=Put(f,new CheckBox{Text="Collidable",Checked=pick.Collidable},16,10,135,30);
-   var trigger=Put(f,new CheckBox{Text="Trigger (non-blocking)",Checked=pick.IsTrigger},156,10,198,30);
+  using(var f=Config(Ui.T("Collider • ")+pick.Name,338)){
+   var active=Put(f,new CheckBox{Text=Ui.T("Collidable"),Checked=pick.Collidable},16,10,135,30);
+   var trigger=Put(f,new CheckBox{Text=Ui.T("Trigger (non-blocking)"),Checked=pick.IsTrigger},156,10,198,30);
    trigger.CheckedChanged+=(s,e)=>{if(trigger.Checked)active.Checked=true;};
-   var w=NumberBox(f,"Width",54,pick.ColliderWidth,0,8192);
-   var h=NumberBox(f,"Height",94,pick.ColliderHeight,0,8192);
-   var x=NumberBox(f,"Offset X",134,pick.OffsetX,-8192,8192);
-   var y=NumberBox(f,"Offset Y",174,pick.OffsetY,-8192,8192);
-   Put(f,new Label{Text="Zero uses the sprite size on that axis. The box stays aligned with the scene axes."},16,222,332,58).ForeColor=dim;
-   f.AcceptButton=Btn(f,"Apply",225,287,125,()=>{
+   var w=NumberBox(f,Ui.T("Width"),54,pick.ColliderWidth,0,8192);
+   var h=NumberBox(f,Ui.T("Height"),94,pick.ColliderHeight,0,8192);
+   var x=NumberBox(f,Ui.T("Offset X"),134,pick.OffsetX,-8192,8192);
+   var y=NumberBox(f,Ui.T("Offset Y"),174,pick.OffsetY,-8192,8192);
+   Put(f,new Label{Text=Ui.T("Zero uses the sprite size on that axis. The box stays aligned with the scene axes.")},16,222,332,58).ForeColor=dim;
+   f.AcceptButton=Btn(f,Ui.T("Apply"),225,287,125,()=>{
     pick.Collidable=active.Checked;pick.IsTrigger=trigger.Checked;
     pick.ColliderWidth=(int)w.Value;pick.ColliderHeight=(int)h.Value;pick.OffsetX=(int)x.Value;pick.OffsetY=(int)y.Value;
     Sync();Changed();f.Close();
@@ -51,15 +51,15 @@ partial class Studio {
   }
  }
  bool Configure(Scene target,bool fresh){
-  using(var f=Config("Scene setup",234)){
-   Title(f,"Name",16,12,78);
+  using(var f=Config(Ui.T("Scene setup"),234)){
+   Title(f,Ui.T("Name"),16,12,78);
    var name=Put(f,new TextBox{Text=target.Name},95,14,255,27);name.BackColor=ink;
-   var width=NumberBox(f,"Width in pixels",58,target.Width,128,8192);
-   var height=NumberBox(f,"Height in pixels",98,target.Height,128,8192);
-   Title(f,"128 to 8192 px per axis",16,140,330).ForeColor=dim;
-   f.AcceptButton=Btn(f,"Apply",226,184,124,()=>{
+   var width=NumberBox(f,Ui.T("Width in pixels"),58,target.Width,128,8192);
+   var height=NumberBox(f,Ui.T("Height in pixels"),98,target.Height,128,8192);
+   Title(f,Ui.T("128 to 8192 px per axis"),16,140,330).ForeColor=dim;
+   f.AcceptButton=Btn(f,Ui.T("Apply"),226,184,124,()=>{
     string text=name.Text.Trim();
-    if(text==""||(!fresh&&p.Scenes.Any(sc=>sc!=target&&string.Equals(sc.Name,text,StringComparison.OrdinalIgnoreCase))))throw new Exception("Choose a unique scene name.");
+    if(text==""||(!fresh&&p.Scenes.Any(sc=>sc!=target&&string.Equals(sc.Name,text,StringComparison.OrdinalIgnoreCase))))throw new Exception(Ui.T("Choose a unique scene name."));
     target.Name=text;target.Width=(int)width.Value;target.Height=(int)height.Value;
     target.Camera.Fit(target.Width,target.Height);
     foreach(var o in target.Items){o.X=Math.Max(0,Math.Min(o.X,target.Width));o.Y=Math.Max(0,Math.Min(o.Y,target.Height));}
@@ -113,7 +113,7 @@ partial class Studio {
   foreach(var o in run)if(!String.IsNullOrEmpty(o.DefaultClip))o.PlayAnimation(o.DefaultClip);
   PhysicsReset();Dimensions();StartScripts();PhysicsBind();gameCamera.Snap();
   foreach(var music in run.Where(o=>o.Sound>=0&&(o.PlayAtStart||o.Legacy("Scenery")||o.Legacy("Player"))))Safe(()=>PlayItem(music));
-  Message("PLAY    •    "+target.Name+"    •    "+W+" × "+H+"    •    Esc returns to the editor");
+  Message(Ui.T("PLAY    •    ")+target.Name+"    •    "+W+" × "+H+Ui.T("    •    Esc returns to the editor"));
  }
  void Transition(){
   var target=pending;pending=null;bool ticking=timer.Enabled;timer.Stop();

@@ -54,13 +54,13 @@ partial class Studio {
   }finally{cameraMiniature=false;g.Restore(before);drawnCount=d;culledCount=c;cellsDrawn=t;}
  }
  Form ConfigureCamera(){
-  var d=Config("Game camera",596);
+  var d=Config(Ui.T("Game camera"),596);
   d.ClientSize=new Size(892,596);
   var draft=scene.Camera.Copy();draft.Fit(W,H);
-  Title(d,"Follow",15,9,240).ForeColor=mint;
+  Title(d,Ui.T("Follow"),15,9,240).ForeColor=mint;
   var subject=Put(d,new GraphiteCombo(),16,44,409,28);InitList(subject);
-  subject.Items.Add(new CameraChoice{Text="Fixed camera"});
-  subject.Items.Add(new CameraChoice{Text="Auto • primary target"});
+  subject.Items.Add(new CameraChoice{Text=Ui.T("Fixed camera")});
+  subject.Items.Add(new CameraChoice{Text=Ui.T("Auto • primary target")});
   int selected=draft.FollowPlayer?1:0;
   for(int i=0;i<scene.Items.Count;i++){
    var o=scene.Items[i];
@@ -74,36 +74,36 @@ partial class Studio {
    var box=Put(d,new NumericUpDown{Minimum=min,Maximum=max,Value=Math.Max(min,Math.Min(max,initial)),BorderStyle=BorderStyle.FixedSingle},x+109,y+2,88,25);
    box.BackColor=ink;allFields.Add(box);return box;
   };
-  var cx=field("Center X",16,82,draft.StartX,-1,W);
-  var cy=field("Center Y",228,82,draft.StartY,-1,H);
-  var ox=field("Offset X",16,118,draft.OffsetX,-W,W);
-  var oy=field("Offset Y",228,118,draft.OffsetY,-H,H);
-  var dx=field("Dead zone X",16,154,draft.DeadX,0,W);
-  var dy=field("Dead zone Y",228,154,draft.DeadY,0,H);
-  var lag=field("Smoothing ms",16,190,draft.LagMs,0,10000);
+  var cx=field(Ui.T("Center X"),16,82,draft.StartX,-1,W);
+  var cy=field(Ui.T("Center Y"),228,82,draft.StartY,-1,H);
+  var ox=field(Ui.T("Offset X"),16,118,draft.OffsetX,-W,W);
+  var oy=field(Ui.T("Offset Y"),228,118,draft.OffsetY,-H,H);
+  var dx=field(Ui.T("Dead zone X"),16,154,draft.DeadX,0,W);
+  var dy=field(Ui.T("Dead zone Y"),228,154,draft.DeadY,0,H);
+  var lag=field(Ui.T("Smoothing ms"),16,190,draft.LagMs,0,10000);
   var zoom=field("Zoom %",228,190,draft.ZoomPercent,100,1600);
-  Title(d,"Game viewport   /   0 uses scene size",16,231,413).ForeColor=mint;
-  var width=field("Width",16,265,draft.Width,0,W);
-  var height=field("Height",228,265,draft.Height,0,H);
-  Title(d,"Bounds   /   inset from each edge",16,304,406).ForeColor=mint;
-  var leftLimit=field("Left",16,339,draft.LeftMargin,0,W-1);
-  var rightLimit=field("Right",228,339,draft.RightMargin,0,W-1);
-  var topLimit=field("Top",16,375,draft.TopMargin,0,H-1);
-  var bottomLimit=field("Bottom",228,375,draft.BottomMargin,0,H-1);
-  Title(d,"Editor guide",16,417,330).ForeColor=mint;
-  var visible=Put(d,new CheckBox{Text="Show frame in scene",Checked=draft.ShowGuide},16,451,209,30);
-  var opacity=field("Opacity %",228,450,draft.GuideOpacity,0,100);
-  var color=Btn(d,"Frame color…",16,492,190,()=>{});
+  Title(d,Ui.T("Game viewport   /   0 uses scene size"),16,231,413).ForeColor=mint;
+  var width=field(Ui.T("Width"),16,265,draft.Width,0,W);
+  var height=field(Ui.T("Height"),228,265,draft.Height,0,H);
+  Title(d,Ui.T("Bounds   /   inset from each edge"),16,304,406).ForeColor=mint;
+  var leftLimit=field(Ui.T("Left"),16,339,draft.LeftMargin,0,W-1);
+  var rightLimit=field(Ui.T("Right"),228,339,draft.RightMargin,0,W-1);
+  var topLimit=field(Ui.T("Top"),16,375,draft.TopMargin,0,H-1);
+  var bottomLimit=field(Ui.T("Bottom"),228,375,draft.BottomMargin,0,H-1);
+  Title(d,Ui.T("Editor guide"),16,417,330).ForeColor=mint;
+  var visible=Put(d,new CheckBox{Text=Ui.T("Show frame in scene"),Checked=draft.ShowGuide},16,451,209,30);
+  var opacity=field(Ui.T("Opacity %"),228,450,draft.GuideOpacity,0,100);
+  var color=Btn(d,Ui.T("Frame color…"),16,492,190,()=>{});
   color.BackColor=Color.FromArgb(draft.GuideArgb);
   Action colorText=()=>color.ForeColor=color.BackColor.GetBrightness()>.55?ink:Color.White;
   colorText();
   var overview=Put(d,new Surface(),451,42,423,198);overview.BackColor=ink;
   var image=Put(d,new Surface(),451,278,423,202);image.BackColor=ink;
-  Title(d,"Scene   /   click to set center",451,9,420).ForeColor=mint;
-  Title(d,"Game preview",451,246,174).ForeColor=mint;
-  var pixels=Put(d,new CheckBox{Text="Pixel perfect • fast",Checked=draft.PixelArt},675,246,197,27);
+  Title(d,Ui.T("Scene   /   click to set center"),451,9,420).ForeColor=mint;
+  Title(d,Ui.T("Game preview"),451,246,174).ForeColor=mint;
+  var pixels=Put(d,new CheckBox{Text=Ui.T("Pixel perfect • fast"),Checked=draft.PixelArt},675,246,197,27);
   var info=Put(d,new Label{TextAlign=ContentAlignment.MiddleLeft},451,483,421,53);info.ForeColor=dim;
-  var reset=Btn(d,"Default gold",228,492,197,()=>{color.BackColor=Color.FromArgb(255,210,114);opacity.Value=88;colorText();overview.Invalidate();});
+  var reset=Btn(d,Ui.T("Default gold"),228,492,197,()=>{color.BackColor=Color.FromArgb(255,210,114);opacity.Value=88;colorText();overview.Invalidate();});
   Asteria.Camera2D camera=null;
   bool updating=false;
   Action preview=()=>{
@@ -122,7 +122,7 @@ partial class Studio {
    camera=new Asteria.Camera2D(scene,draft.Resolve(scene.Items),draft);
    bool invalid=draft.LeftMargin+draft.RightMargin>=W||draft.TopMargin+draft.BottomMargin>=H;
    info.ForeColor=invalid?Color.Salmon:dim;
-   info.Text=invalid?"No space for the camera within these bounds.":String.Format("Viewport   {0:0.#} × {1:0.#} px    •    Center   {2:0}, {3:0}\r\nThe frame shows the game view. It is excluded from exports.",camera.Width,camera.Height,camera.X,camera.Y);
+   info.Text=invalid?Ui.T("No space for the camera within these bounds."):String.Format(Ui.T("Viewport   {0:0.#} × {1:0.#} px    •    Center   {2:0}, {3:0}\r\nThe frame shows the game view. It is excluded from exports."),camera.Width,camera.Height,camera.X,camera.Y);
    image.Invalidate();overview.Invalidate();
   };
   pixels.CheckedChanged+=(s,e)=>preview();reset.Click+=(s,e)=>preview();
@@ -142,17 +142,17 @@ partial class Studio {
   };
   foreach(var fieldControl in allFields)fieldControl.ValueChanged+=(s,e)=>preview();
   subject.SelectedIndexChanged+=(s,e)=>preview();visible.CheckedChanged+=(s,e)=>preview();
-  Btn(d,"Use selection",16,546,145,()=>{if(pick!=null)subject.SelectedIndex=scene.Items.IndexOf(pick)+2;}).Enabled=pick!=null;
-  Btn(d,"Full scene",170,546,147,()=>{
+  Btn(d,Ui.T("Use selection"),16,546,145,()=>{if(pick!=null)subject.SelectedIndex=scene.Items.IndexOf(pick)+2;}).Enabled=pick!=null;
+  Btn(d,Ui.T("Full scene"),170,546,147,()=>{
    updating=true;subject.SelectedIndex=0;cx.Value=cy.Value=-1;zoom.Value=100;
    width.Value=height.Value=leftLimit.Value=rightLimit.Value=topLimit.Value=bottomLimit.Value=0;
    updating=false;preview();
   });
-  Btn(d,"Cancel",591,546,128,()=>d.Close());
-  d.AcceptButton=Btn(d,"Apply",729,546,145,()=>{
+  Btn(d,Ui.T("Cancel"),591,546,128,()=>d.Close());
+  d.AcceptButton=Btn(d,Ui.T("Apply"),729,546,145,()=>{
    preview();
    if(draft.LeftMargin+draft.RightMargin>=W||draft.TopMargin+draft.BottomMargin>=H)
-    throw new InvalidOperationException("Reduce margins to keep an area visible.");
+    throw new InvalidOperationException(Ui.T("Reduce margins to keep an area visible."));
    scene.Camera=draft;Changed();d.Close();
   },true);
   preview();return d;

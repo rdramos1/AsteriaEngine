@@ -47,9 +47,9 @@ partial class Studio{
   using(var logicColor=new SolidBrush(Color.FromArgb(107,213,205)))
   using(var drawColor=new SolidBrush(Color.FromArgb(187,164,245)))
   using(var threshold=new Pen(Color.FromArgb(214,255,208,110))){
-   g.DrawString("Logic",Font,logicColor,area.Left,area.Top);
-   g.DrawString("Draw",Font,drawColor,area.Left+69,area.Top);
-   g.DrawString("16.7 ms target",Font,Brushes.Wheat,area.Right-139,area.Top);
+   g.DrawString(Ui.T("Logic"),Font,logicColor,area.Left,area.Top);
+   g.DrawString(Ui.T("Draw"),Font,drawColor,area.Left+69,area.Top);
+   g.DrawString(Ui.T("16.7 ms target"),Font,Brushes.Wheat,area.Right-139,area.Top);
    for(int i=0;i<n;i++){
     var sample=SampleAt(total-n+i);
     int x=area.Right-3*(n-i);
@@ -62,16 +62,16 @@ partial class Studio{
   }
  }
  void ExportMetrics(string file){
-  if(observations==0)throw new InvalidOperationException("Run the game to record metrics.");
+  if(observations==0)throw new InvalidOperationException(Ui.T("Run the game to record metrics."));
   using(var output=new StreamWriter(file,false,new System.Text.UTF8Encoding(true))){
    output.WriteLine("frame,interval_ms,logic_ms,draw_ms,objects,scripts,visible,tiles,collision_checks,contacts,events");
    for(int i=0;i<Math.Min(observations,recorded.Length);i++)output.WriteLine(SampleAt(i).Csv());
   }
  }
  void MetricsDialog(){
-  using(var d=new SaveFileDialog{Title="Metrics for "+profiledName,DefaultExt="csv",Filter="Metrics |*.csv",FileName="performance.csv"})
+  using(var d=new SaveFileDialog{Title=Ui.T("Metrics for ")+profiledName,DefaultExt="csv",Filter=Ui.T("Metrics |*.csv"),FileName="performance.csv"})
    if(d.ShowDialog(this)==DialogResult.OK){
-    ExportMetrics(d.FileName);Message("Metrics saved to "+d.FileName);
+    ExportMetrics(d.FileName);Message(Ui.T("Metrics saved to ")+d.FileName);
    }
  }
  void VerifyMeasurements(string dir){
