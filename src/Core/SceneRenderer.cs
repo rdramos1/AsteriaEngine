@@ -85,7 +85,7 @@ internal sealed class SceneRenderer:IDisposable {
   }
   var state=g.Save();
   g.TranslateTransform(x,y);g.RotateTransform(obj.Rotation);
-  DrawFrame(g,obj,layer==null?100:layer.Opacity,projection.Clip,x,y);
+  DrawFrame(g,obj,(layer==null?100:layer.Opacity)*Math.Max(0,Math.Min(100,obj.Opacity))/100,projection.Clip,x,y);
   g.Restore(state);drawnCount++;
  }
  internal void RenderMap(Graphics g,TilePlane map,Projection projection){

@@ -20,6 +20,7 @@ try{
   Copy-Item VERSION "$game\lib"
   "bin/","dist/","obj/",".vs/","*.user"|Set-Content "$game\.gitignore" -Encoding ASCII
  }
+ Copy-Item sdk\OcclusionFade.cs $kit
  Copy-Item sdk\README.md,sdk\InstallCompiler.ps1,sdk\Update.ps1,docs\Migration.md,docs\Folders.md,VERSION $kit
  Copy-Item "build\$v\API.md" "$kit\API-editor.md"
  $zip="$repo\Distribution\AsteriaSDK.zip"
@@ -27,10 +28,10 @@ try{
  $test=Join-Path $folder.FullName 'Independent project'
  Expand-Archive $zip $test
  $probe=New-Item -ItemType Directory "$folder\Test"
- Copy-Item sdk\Test.cs,"$test\Template\lib\Asteria.Runtime.dll" $probe
+ Copy-Item sdk\Test.cs,"$test\OcclusionFade.cs","$test\Template\lib\Asteria.Runtime.dll" $probe
  Push-Location $probe.FullName
  try{
-  & "$env:windir\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /reference:Asteria.Runtime.dll /reference:System.Windows.Forms.dll /reference:System.Drawing.dll Test.cs
+  & "$env:windir\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /reference:Asteria.Runtime.dll /reference:System.Windows.Forms.dll /reference:System.Drawing.dll Test.cs OcclusionFade.cs
   if($LASTEXITCODE){throw 'External test failed to compile.'}
   $examples=@()
   if(Test-Path "$repo\Examples"){ $examples=@(Get-ChildItem "$repo\Examples\*.ely" -File|ForEach-Object FullName) }

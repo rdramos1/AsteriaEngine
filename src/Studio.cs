@@ -98,7 +98,7 @@ partial class Studio:Form {
   view.Paint+=(s,e)=>PaintMeasured(e.Graphics);
   view.MouseDown+=Down;view.MouseMove+=MoveObject;view.MouseUp+=(s,e)=>EndDrag();
   view.MouseCaptureChanged+=(s,e)=>{if(!view.Capture){EndStroke();drag=false;panning=false;rotating=false;origin=null;FlushEdit();}};
-  view.DoubleClick+=(s,e)=>{if(!Painting&&!rotating&&origin==null&&run==null&&!RotateHit(view.PointToClient(Cursor.Position))){EndDrag();Safe(ProgramObject);}};
+  view.DoubleClick+=(s,e)=>{if(!freeMode&&!Painting&&!rotating&&origin==null&&run==null&&!RotateHit(view.PointToClient(Cursor.Position))){EndDrag();Safe(ProgramObject);}};
   Resize+=(s,e)=>Arrange();Shown+=(s,e)=>Arrange();
   timer.Tick+=(s,e)=>Step();
   Deactivate+=(s,e)=>ClearControls();
@@ -142,6 +142,7 @@ partial class Studio:Form {
   bar.SetBounds(x,61,cw,46);focus.Left=cw-48;grid.Left=cw-137;
   scaleInfo.Visible=cw>655;scaleInfo.Left=cw-277;LayoutMaps();
   dock.Visible=!large;dock.SetBounds(x,h-183,cw,150);
+  brushDock.Width=cw-12;brushInspector.Location=new Point(x+cw-318,108);
   prev.Left=cw-83;next.Left=cw-43;cards.Width=cw-16;LayoutAssets();
   view.SetBounds(x,110,cw,h-110-(large?34:187));
   if(p!=null)Dimensions();
@@ -149,6 +150,7 @@ partial class Studio:Form {
  void SetProject(Project project,string file){
   StopAudio();busy=true;preview.Image=null;
   if(p!=null)foreach(var a in p.Assets)if(a.Image!=null)a.Image.Dispose();
+  ShowBrushes(false);activeVariant=null;activeBrush=null;
   if(!historyJump)folder=null;
   p=project;path=file;dirty=false;mixer.Levels=p.Mixer.Copy();
   ExitPaint();
@@ -274,7 +276,7 @@ partial class Studio:Form {
  }
  void Down(object sender,MouseEventArgs e){
   if(bundle!=null||run!=null)return;
-  if(PanStart(e)||PaintStart(e))return;
+  if(PanStart(e)||FreeStart(e)||PaintStart(e))return;
   if(e.Button==MouseButtons.Left&&RotateHit(e.Location)){
    initial=Angle(e.Location);baseAngle=pick.Rotation;rotating=true;drag=false;if(!testing)view.Capture=true;return;
   }
@@ -287,7 +289,7 @@ partial class Studio:Form {
   if(drag)offset=new Point(q.X-o.X,q.Y-o.Y);
  }
  void MoveObject(object sender,MouseEventArgs e){
-  if(PanMove(e)||PaintMove(e))return;
+  if(PanMove(e)||FreeMove(e)||PaintMove(e))return;
   if(rotating&&pick!=null&&e.Button==MouseButtons.Left){
    pick.Rotation=((baseAngle+(int)Math.Round(Angle(e.Location)-initial))%360+360)%360;
    Sync();Changed();note.Text=Ui.T("    Rotation    ")+pick.Rotation+"°";return;
@@ -364,7 +366,7 @@ partial class Studio:Form {
   }
   Evidence("Completed rendering at 1080×710, 1620×980 and 1366×768");
   CheckLanguage(dir);
-  CheckFolders(dir);CheckHierarchy();CheckCanvas(dir);CheckAnimator();CheckExtensions(dir);CheckExplorer(dir);
+  CheckFolders(dir);CheckHierarchy();CheckCanvas(dir);CheckAnimator();CheckExtensions(dir);CheckExplorer(dir);CheckBrushes(dir);
   var compiled=Build(p.Sources[0].Name,p.Sources[0].Text);
   Expect(compiled.GetField("Speed")!=null&&compiled.GetField("Turn")!=null,"Compile and inspect sailboat fields");
   pick.Components[0].Fields.Add(new Setting{Name="Speed",Value="321"});

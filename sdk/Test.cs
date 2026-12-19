@@ -43,6 +43,14 @@ class Test {
    game.Step(.01f);
    Check(game.SceneName=="B"&&game.Score==0&&Pilot.Stops==1&&hero.X==20,"Stop, scene change and isolation");
   }
+  var canopy=p.Place(0,20,90,40,48,3,null);canopy.Name="Canopy";canopy.Opacity=87;canopy.ColliderWidth=6;canopy.ColliderHeight=5;canopy.OffsetY=21;
+  hero.Tag="unit";
+  using(var game=new Game2D(p)){
+   game.Attach("Canopy",()=>new OcclusionFade{TargetTag="unit",FadeSeconds=0});
+   game.Start();game.Step(.016f);
+   var instance=game.Find("Canopy");Check(instance.Opacity==35&&instance.ColliderWidth==6,"Optional fade by tag keeps trunk hitbox");
+   game.Find("Hero").X=220;game.Step(.016f);Check(instance.Opacity==87,"Fade restores original opacity after exit");
+  }
   foreach(var file in args){
    var project=Project.Load(file);
    using(var game=new Game2D(project))using(var bmp=new Bitmap(640,360))using(var g=Graphics.FromImage(bmp)){

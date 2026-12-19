@@ -28,6 +28,7 @@ partial class Studio {
   scaleInfo.Visible=bar.Width>750;
  }
  void ExitPaint(){
+  FinishFree();freeMode=gridModeActive=false;
   EndStroke();
   paintMap=null;view.Cursor=Cursors.Default;
   if(paintButton!=null){paintButton.Text=Ui.T("Tiles");paintButton.BackColor=tile;paintButton.ForeColor=Color.WhiteSmoke;}
@@ -35,7 +36,7 @@ partial class Studio {
  }
  void StartPaint(TilePlane map,TileCell style){
   EndDrag();
-  paintMap=map;brush=style.Copy();lastPlane=map.Id;
+  freeMode=gridModeActive=false;paintMap=map;brush=style.Copy();lastPlane=map.Id;
   paintButton.BackColor=mint;paintButton.ForeColor=ink;paintButton.Text=Ui.T("Brush");
   view.Cursor=Cursors.Cross;view.Focus();
   Message(Ui.T("Brush • ")+map.Name+Ui.T(" • Layer ")+map.Number+Ui.T("  /  Left paints • Right erases • Shift rectangle • Ctrl samples • R rotates • Esc exits"));
@@ -51,7 +52,7 @@ partial class Studio {
  void Stamp(int x,int y){
   if(!Inside(new Point(x,y)))return;
   if(!erase&&paintMap.Cells.Count>=65536&&paintMap.Get(x,y)==null){note.Text=Ui.T("   This map holds up to 65,536 tiles.");return;}
-  if(paintMap.Set(x,y,erase?null:brush))mapTouched=true;
+  if(paintMap.Set(x,y,erase?null:RandomTile()))mapTouched=true;
  }
  void StrokeLine(Point a,Point b){
   int dx=Math.Abs(b.X-a.X),dy=-Math.Abs(b.Y-a.Y);
@@ -73,7 +74,7 @@ partial class Studio {
   if(!Inside(mouseCell))return true;
   if(((testing?Keys.None:ModifierKeys)&Keys.Control)!=0){
    var value=paintMap.Get(mouseCell.X,mouseCell.Y);
-   if(value!=null){brush=value.Copy();Message(Ui.T("Sample copied • ")+mediaById[brush.Image].Name);}
+   if(value!=null){gridModeActive=false;brush=value.Copy();Message(Ui.T("Sample copied • ")+mediaById[brush.Image].Name);}
    return true;
   }
   erase=e.Button==MouseButtons.Right;

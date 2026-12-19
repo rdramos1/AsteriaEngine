@@ -70,8 +70,8 @@ partial class Studio {
   hints.SetToolTip(focus,Ui.T("Maximize or restore scene"));hints.SetToolTip(grid,Ui.T("Snap to 20 pixels"));
   Put(bar,scaleInfo,388,9,130,28);scaleInfo.ForeColor=dim;scaleInfo.TextAlign=ContentAlignment.MiddleRight;
   Put(this,dock,240,565,620,146);
-  Title(dock,Ui.T("Library"),14,6,105).ForeColor=mint;
-  Put(dock,selection,113,6,270,27);selection.ForeColor=dim;selection.AutoEllipsis=true;selection.TextAlign=ContentAlignment.MiddleLeft;
+  SetupBrushes();
+  Put(dock,selection,190,6,270,27);selection.ForeColor=dim;selection.AutoEllipsis=true;selection.TextAlign=ContentAlignment.MiddleLeft;
   prev=Btn(dock,"‹",510,4,34,()=>ScrollCards(-1));next=Btn(dock,"›",550,4,34,()=>ScrollCards(1));
   prev.Font=next.Font=Face(13);
   Put(dock,cards,8,40,560,105);

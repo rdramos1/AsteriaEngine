@@ -135,6 +135,8 @@ public partial class Project {
   foreach(var s in Scenes)
    foreach(var o in s.Items.Where(referenced))hits.Add(s.Name+"   /   "+o.Name);
   foreach(var model in Prefabs)if(referenced(model.Blueprint))hits.Add("Prefab   /   "+model.Name);
+  foreach(var brush in SceneBrushes)foreach(var v in brush.Variants)
+   if(a!=null&&v.ImageId==a.ResourceId||definition!=null&&v.PrefabId==definition.Id||source!=null&&v.ScriptId==source.Id)hits.Add("Brush / "+brush.Name);
   ExtraUses(resource,hits);
   return hits;
  }

@@ -111,6 +111,12 @@ Self.Animator.Set("speed", 3f);
 
 Use Signal in Start and set parameters in Update. Scripts receive runtime copies. Clip playback and state duration are independent.
 
+## Brush dock
+
+Choose Brushes beside Library. Select an image or prefab in the bottom picker and use + Free for unsnapped objects or + Grid for cells. Choose another image and + Variant. The top and middle pickers switch brushes and variants. Edit shows a live inspector over the scene. Brush exposes name, layer, spacing, scatter, cell size and Randomize. Variant exposes size, Weight (zero skips a choice), sprite-sheet coordinates for tiles, and collision. With Randomize off the middle picker determines the exact variant. Paint starts a stroke, right drag erases and Esc stops. One drag is one undo step. Free erasure affects only that brush on that layer. Grid mode paints into a matching layer and cell size. The original Tiles dialog and palette remain available.
+
+For each free variant drag a rectangle over its preview. A green box sets Solid and OverrideCollider. Uncheck Solid to disable the override box. Leave OverrideCollider off to preserve the original prefab shape. Changes affect future placements. Import OcclusionFade.cs and select it below the preview or attach it to a prefab. Set TargetName or TargetTag in Fields, or use the default Player. The upper visual region fades to FadedOpacity and restores on exit. UpperPercent and FadeSeconds are independent of the solid box. This example assumes axis-aligned art. Scripts receive ordinary Item.Opacity (0–100).
+
 ## Rendering
 
 Game → Graphics and materials enables OpenGL in Play and Windows builds. It is opt-in. Use a #RRGGBB sprite tint. Radius enables one radial light at LightX/LightY or Follow (object name). Ambient controls base brightness. Shadows are offset silhouettes. Particles emits up to 2048 glowing squares. Shader is the body of GLSL 1.20 vec4 material(vec4 color, vec2 uv) with premultiplied color. Default is return color; . Review shader code before use. Exposure and Vignette apply in a second pass. UI stays sharp above it.

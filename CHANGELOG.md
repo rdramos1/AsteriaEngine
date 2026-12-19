@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.11
+
+Docked free and grid brushes, weighted variants, visual hitbox authoring and optional occlusion script.
+
 ## 0.1.10
 
 Preview. Roslyn hot reload, trusted plugin panels, folder-aware thumbnail search, hierarchy sprite replacement and explicit game canvas with editable widgets.

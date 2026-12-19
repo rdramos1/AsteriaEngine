@@ -198,7 +198,7 @@ void main(){
     if(frame==null||!scene.mediaById.TryGetValue(frame.AssetId,out asset))asset=scene.p.Assets[o.Art];
     var img=asset.Image;var src=frame==null?new Rectangle(Point.Empty,img.Size):frame.Region(img);
     float u=src.Left/(float)img.Width,t=src.Top/(float)img.Height,r=src.Right/(float)img.Width,b=src.Bottom/(float)img.Height;
-    float alpha=layer==null?1:layer.Opacity*.01f;
+    float alpha=(layer==null?1:layer.Opacity*.01f)*Math.Max(0,Math.Min(100,o.Opacity))*.01f;
     if(o.FlipX)sizeX=-sizeX;if(o.FlipY)sizeY=-sizeY;
     Batch(img);
     if(opt.Shadows&&o.Material!="Unlit"){

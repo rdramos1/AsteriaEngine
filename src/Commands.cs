@@ -112,7 +112,7 @@ partial class Studio {
    if(e.KeyCode==Keys.G)a=()=>grid.PerformClick();
    if(e.KeyCode==Keys.F1)a=HelpEditor;
    if(e.KeyCode==Keys.B)a=PaintDialog;
-   if(e.KeyCode==Keys.Escape&&Painting)a=ExitPaint;
+   if(e.KeyCode==Keys.Escape&&(Painting||freeMode))a=ExitPaint;
    if(e.KeyCode==Keys.R&&Painting)a=()=>{brush.Turns=(brush.Turns+1)%4;Message(Ui.T("Brush rotation • ")+brush.Turns*90+"°");};
    if(e.KeyCode==Keys.F)a=FrameSelection;
    if(e.KeyCode==Keys.Home)a=ResetView;
