@@ -12,7 +12,7 @@ namespace Asteria {
   public Color Background=Color.FromArgb(16,28,47);
   public Action<Graphics,Size> Overlay;
   public void Draw(Graphics g,Size size){
-   if(disposed||current==null)throw new InvalidOperationException("Inicie o jogo antes de desenhar.");
+   if(disposed||current==null)throw new InvalidOperationException("Start the game before drawing.");
    if(size.Width<1||size.Height<1)return;
    var projection=new Projection(size,Camera.Bounds,1,PointF.Empty,0,true);
    var saved=g.Save();
@@ -33,7 +33,7 @@ namespace Asteria {
    internal Surface(){DoubleBuffered=true;KeyPreview=true;StartPosition=FormStartPosition.CenterScreen;}
    protected override bool IsInputKey(Keys key){return true;}
   }
-  // Loop fixo com recuperação limitada após uma pausa longa.
+  // Fixed step with bounded catch-up after a long pause.
   public void Run(string title,int width=960,int height=540){
    if(current==null)Start();
    using(var f=new Surface{Text=title,ClientSize=new Size(width,height)})

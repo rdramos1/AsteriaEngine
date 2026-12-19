@@ -8,7 +8,7 @@ using System.Collections.Generic;
 using System.IO;
 [assembly: AssemblyTitle("Astéria Engine @VERSION@")]
 [assembly: AssemblyProduct("Astéria Engine")]
-[assembly: AssemblyDescription("Editor 2D • Astéria Engine @VERSION@")]
+[assembly: AssemblyDescription("2D Editor • Astéria Engine @VERSION@")]
 [assembly: AssemblyVersion("@VERSION@.0")]
 [assembly: AssemblyFileVersion("@VERSION@.0")]
 [assembly: AssemblyInformationalVersion("@VERSION@")]
@@ -59,18 +59,18 @@ partial class Studio {
   var sub=Title(top,"ENGINE   @VERSION@",54,31,104);sub.Font=Face(7.5f,true);sub.Height=17;sub.ForeColor=mint;
   SetupCommands();
   Put(top,projectTitle,664,12,220,32);projectTitle.TextAlign=ContentAlignment.MiddleRight;projectTitle.ForeColor=dim;projectTitle.AutoEllipsis=true;
-  publish=Btn(top,"Compilar e executar",710,11,158,ExportRun);
-  test=Btn(top,"▶   Executar    F5",910,11,142,Toggle,true);test.Font=Face(9.5f,true);
+  publish=Btn(top,"Build and run",710,11,158,ExportRun);
+  test=Btn(top,"▶   Play    F5",910,11,142,Toggle,true);test.Font=Face(9.5f,true);
   Put(this,bar,240,62,610,45);PrepareMaps(menus[2]);
-  Title(bar,"Cena",12,9,53).ForeColor=mint;
+  Title(bar,"Scene",12,9,53).ForeColor=mint;
   Put(bar,scenes,65,11,182,26);InitList(scenes);
-  Btn(bar,"+",254,7,34,NewScene);Btn(bar,"Cena…",294,7,86,Rename);
-  grid=Btn(bar,"Grade",388,7,83,()=>{snap=!snap;grid.Text=snap?"20 px":"Grade";grid.BackColor=snap?active:tile;view.Invalidate();});
+  Btn(bar,"+",254,7,34,NewScene);Btn(bar,"Scene…",294,7,86,Rename);
+  grid=Btn(bar,"Grid",388,7,83,()=>{snap=!snap;grid.Text=snap?"20 px":"Grid";grid.BackColor=snap?active:tile;view.Invalidate();});
   focus=Btn(bar,"⛶",482,7,40,()=>{large=!large;focus.Text=large?"−":"⛶";Arrange();});
-  hints.SetToolTip(focus,"Expandir ou restaurar a cena");hints.SetToolTip(grid,"Encaixe de 20 pixels");
+  hints.SetToolTip(focus,"Maximize or restore scene");hints.SetToolTip(grid,"Snap to 20 pixels");
   Put(bar,scaleInfo,388,9,130,28);scaleInfo.ForeColor=dim;scaleInfo.TextAlign=ContentAlignment.MiddleRight;
   Put(this,dock,240,565,620,146);
-  Title(dock,"Biblioteca",14,6,105).ForeColor=mint;
+  Title(dock,"Library",14,6,105).ForeColor=mint;
   Put(dock,selection,113,6,270,27);selection.ForeColor=dim;selection.AutoEllipsis=true;selection.TextAlign=ContentAlignment.MiddleLeft;
   prev=Btn(dock,"‹",510,4,34,()=>ScrollCards(-1));next=Btn(dock,"›",550,4,34,()=>ScrollCards(1));
   prev.Font=next.Font=Face(13);
@@ -128,11 +128,11 @@ partial class Studio {
    var item=l.Items[e.Index] as Item;
    string text=l.Items[e.Index].ToString();
    if(item!=null){
-    var layer=scene.Layer(item.Camada);
-    text=(layer==null?"":!layer.Visible?"[–] ":layer.Locked?"[L] ":"")+(String.IsNullOrEmpty(item.PrefabId)?"":"◇ ")+item.Nome;
+    var layer=scene.Layer(item.Layer);
+    text=(layer==null?"":!layer.Visible?"[–] ":layer.Locked?"[L] ":"")+(String.IsNullOrEmpty(item.PrefabId)?"":"◇ ")+item.Name;
     var bmp=p.Assets[item.Art].Image;
     e.Graphics.DrawImage(bmp,10,rect.Top+4,18,18);
-    TextRenderer.DrawText(e.Graphics,item.Camada.ToString(),Font,new Rectangle(rect.Width-40,rect.Top,34,rect.Height),dim,TextFormatFlags.VerticalCenter|TextFormatFlags.Right);
+    TextRenderer.DrawText(e.Graphics,item.Layer.ToString(),Font,new Rectangle(rect.Width-40,rect.Top,34,rect.Height),dim,TextFormatFlags.VerticalCenter|TextFormatFlags.Right);
    }
    TextRenderer.DrawText(e.Graphics,text,Font,new Rectangle(item==null?10:35,rect.Top,rect.Width-(item==null?18:78),rect.Height),chosen?Color.White:Color.Gainsboro,TextFormatFlags.VerticalCenter|TextFormatFlags.EndEllipsis|TextFormatFlags.NoPrefix);
   };
@@ -146,7 +146,7 @@ partial class Studio {
  }
  void SetupFields(){
   Put(right,thumb,12,43,38,38);thumb.BackColor=ink;
-  string[] labels={"Nome","X","Y","Largura","Altura","Rotação","Camada"};
+  string[] labels={"Name","X","Y","Width","Height","Rotation","Layer"};
   for(int i=0;i<7;i++){
    int j=i,x=i==0?12:12+(i-1)%2*136,y=i==0?121:154+(i-1)/2*33;
    var title=Title(right,labels[i],x,y,62);title.Font=Face(9);title.ForeColor=dim;
@@ -160,10 +160,10 @@ partial class Studio {
   editing=true;
   solidToggle.Enabled=boxButton.Enabled=pick!=null;
   solidToggle.Checked=pick!=null&&pick.Collidable;
-  boxButton.Text=pick!=null&&pick.IsTrigger?"Gatilho…":"Colisor…";
+  boxButton.Text=pick!=null&&pick.IsTrigger?"Trigger…":"Collider…";
   var o=pick;
   thumb.Image=o==null?null:p.Assets[o.Art].Image;
-  string[] values=o==null?new string[7]:new[]{o.Nome,""+o.X,""+o.Y,""+o.Largura,""+o.Altura,""+o.Grau,""+o.Camada};
+  string[] values=o==null?new string[7]:new[]{o.Name,""+o.X,""+o.Y,""+o.Width,""+o.Height,""+o.Rotation,""+o.Layer};
   for(int i=0;i<7;i++){inputs[i].Enabled=o!=null;inputs[i].Text=values[i];inputs[i].Modified=false;inputs[i].ClearUndo();}
   editing=false;
  }
@@ -171,17 +171,17 @@ partial class Studio {
   if(editing||busy||pick==null||run!=null)return;
   var o=pick;string text=inputs[i].Text.Trim();int n=0;
   if(i!=0&&!int.TryParse(text,out n)){Sync();return;}
-  string before=string.Join("|",o.Nome,o.X,o.Y,o.Largura,o.Altura,o.Grau,o.Camada);
+  string before=string.Join("|",o.Name,o.X,o.Y,o.Width,o.Height,o.Rotation,o.Layer);
   switch(i){
-   case 0:if(text.Length>0)o.Nome=text;break;
+   case 0:if(text.Length>0)o.Name=text;break;
    case 1:o.X=Math.Max(0,Math.Min(W,n));break;
    case 2:o.Y=Math.Max(0,Math.Min(H,n));break;
-   case 3:o.Largura=Math.Max(1,Math.Min(8192,n));break;
-   case 4:o.Altura=Math.Max(1,Math.Min(8192,n));break;
-   case 5:o.Grau=n%360;break;
-   case 6:o.Camada=n;break;
+   case 3:o.Width=Math.Max(1,Math.Min(8192,n));break;
+   case 4:o.Height=Math.Max(1,Math.Min(8192,n));break;
+   case 5:o.Rotation=n%360;break;
+   case 6:o.Layer=n;break;
   }
-  if(before!=string.Join("|",o.Nome,o.X,o.Y,o.Largura,o.Altura,o.Grau,o.Camada)){Changed();RefreshScene(o);}else Sync();
+  if(before!=string.Join("|",o.Name,o.X,o.Y,o.Width,o.Height,o.Rotation,o.Layer)){Changed();RefreshScene(o);}else Sync();
  }
 }
 

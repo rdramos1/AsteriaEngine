@@ -40,7 +40,7 @@ partial class Studio {
   pan=new PointF(pick.X-W/2f,pick.Y-H/2f);
   editorZoom=1;
   float fit=Zoom;
-  float desired=Math.Min(view.Width*.52f/Math.Max(1,pick.Largura),view.Height*.52f/Math.Max(1,pick.Altura));
+  float desired=Math.Min(view.Width*.52f/Math.Max(1,pick.Width),view.Height*.52f/Math.Max(1,pick.Height));
   editorZoom=Math.Min(96,Math.Max(.25f,desired/fit));LimitPan();Dimensions();view.Invalidate();
  }
  void SetupCamera(){
@@ -53,11 +53,11 @@ partial class Studio {
   FormClosed+=(s,e)=>{drawing.Dispose();};
  }
  bool Locked(Item item){
-  var layer=scene.Layer(item.Camada);
+  var layer=scene.Layer(item.Layer);
   return layer!=null&&layer.Locked;
  }
  bool Selectable(Item item){
-  var layer=scene.Layer(item.Camada);
+  var layer=scene.Layer(item.Layer);
   return layer==null||layer.Visible&&!layer.Locked&&layer.Opacity>0;
  }
  bool CanMoveSelection(){return pick!=null&&Selectable(pick);}
@@ -75,48 +75,48 @@ partial class Studio {
  }
 
  void LayersDialog(){
-  using(var d=Config("Camadas",492)){
+  using(var d=Config("Layers",492)){
    var chooser=Put(d,new GraphiteCombo(),16,14,337,28);InitList(chooser);
-   var ids=scene.Items.Select(i=>i.Camada).Concat(scene.Layers.Select(l=>l.Number)).Concat(scene.Maps.Select(m=>m.Number)).Concat(new[]{0}).Distinct().OrderByDescending(i=>i);
-   foreach(var id in ids)chooser.Items.Add((scene.Layer(id)??new Layer2D{Number=id,Name="Camada "+id}).Copy());
-   var index=NumberBox(d,"Número da camada",57,0,Int32.MinValue,Int32.MaxValue);
+   var ids=scene.Items.Select(i=>i.Layer).Concat(scene.Layers.Select(l=>l.Number)).Concat(scene.Maps.Select(m=>m.Number)).Concat(new[]{0}).Distinct().OrderByDescending(i=>i);
+   foreach(var id in ids)chooser.Items.Add((scene.Layer(id)??new Layer2D{Number=id,Name="Layer "+id}).Copy());
+   var index=NumberBox(d,"Layer number",57,0,Int32.MinValue,Int32.MaxValue);
    var name=Put(d,new TextBox(),16,101,337,25);name.BackColor=ink;
-   var show=Put(d,new CheckBox{Text="Visível"},16,140,130,26);
-   var locked=Put(d,new CheckBox{Text="Travar na cena"},166,140,180,26);
-   var alpha=NumberBox(d,"Opacidade (%)",186,100,0,100);
-   var px=NumberBox(d,"Paralaxe X (%)",227,100,-400,400);
-   var py=NumberBox(d,"Paralaxe Y (%)",268,100,-400,400);
-   var assign=Put(d,new CheckBox{Text="Mover seleção para esta camada",Enabled=pick!=null},16,313,327,25);
-   Put(d,new Label{Text="Selecione um número ou use outro para criar uma camada. 100% acompanha o mundo. 0% mantém a posição na tela. A paralaxe atua durante o jogo."},16,350,338,75).ForeColor=dim;
+   var show=Put(d,new CheckBox{Text="Visible"},16,140,130,26);
+   var locked=Put(d,new CheckBox{Text="Lock in scene"},166,140,180,26);
+   var alpha=NumberBox(d,"Opacity (%)",186,100,0,100);
+   var px=NumberBox(d,"Parallax X (%)",227,100,-400,400);
+   var py=NumberBox(d,"Parallax Y (%)",268,100,-400,400);
+   var assign=Put(d,new CheckBox{Text="Move selection to this layer",Enabled=pick!=null},16,313,327,25);
+   Put(d,new Label{Text="Choose an existing number or enter a new one to create a layer. 100% follows the world. 0% stays on screen. Parallax applies in play mode."},16,350,338,75).ForeColor=dim;
    chooser.SelectedIndexChanged+=(s,e)=>{
     var l=(Layer2D)chooser.SelectedItem;
     index.Value=l.Number;name.Text=l.Name;show.Checked=l.Visible;locked.Checked=l.Locked;
     alpha.Value=l.Opacity;px.Value=l.ParallaxX;py.Value=l.ParallaxY;
    };
-   chooser.SelectedIndex=Math.Max(0,chooser.Items.Cast<Layer2D>().ToList().FindIndex(a=>a.Number==(pick==null?0:pick.Camada)));
-   Btn(d,"Restaurar",16,440,129,()=>{
+   chooser.SelectedIndex=Math.Max(0,chooser.Items.Cast<Layer2D>().ToList().FindIndex(a=>a.Number==(pick==null?0:pick.Layer)));
+   Btn(d,"Reset",16,440,129,()=>{
     scene.Layers.RemoveAll(l=>l.Number==(int)index.Value);RefreshScene(pick);Changed();d.Close();
    });
-   d.AcceptButton=Btn(d,"Aplicar",225,440,128,()=>{
+   d.AcceptButton=Btn(d,"Apply",225,440,128,()=>{
     var layer=scene.Layer((int)index.Value);
     if(layer==null){layer=new Layer2D{Number=(int)index.Value};scene.Layers.Add(layer);}
     layer.Name=name.Text.Trim();layer.Opacity=(int)alpha.Value;layer.ParallaxX=(int)px.Value;layer.ParallaxY=(int)py.Value;
     layer.Visible=show.Checked;layer.Locked=locked.Checked;
-    if(assign.Checked&&pick!=null)pick.Camada=layer.Number;
+    if(assign.Checked&&pick!=null)pick.Layer=layer.Number;
     RefreshScene(pick);Changed();d.Close();
    },true);
    d.ShowDialog(this);
   }
  }
  void SetupWorldCommands(ContextMenuStrip world){
-  Command(world,"Câmera do jogo…",CameraDialog);
-  Command(world,"Gravidade…",EditGravity);
-  Command(world,"Corpo físico da seleção…",EditBody);
-  var preview=Command(world,"Mostrar enquadramento",()=>{previewCamera=!previewCamera;Changed();});
+  Command(world,"Game camera…",CameraDialog);
+  Command(world,"Gravity…",EditGravity);
+  Command(world,"Selected rigid body…",EditBody);
+  var preview=Command(world,"Show camera frame",()=>{previewCamera=!previewCamera;Changed();});
   world.Opening+=(s,e)=>preview.Checked=previewCamera;
-  Command(world,"Camadas e paralaxe…",LayersDialog);
-  Command(world,"Enquadrar seleção",FrameSelection,"F");
-  Command(world,"Mostrar cena inteira",ResetView,"Home");
+  Command(world,"Layers and parallax…",LayersDialog);
+  Command(world,"Frame selection",FrameSelection,"F");
+  Command(world,"Fit scene",ResetView,"Home");
  }
  void PreviewCamera(Graphics g){
   if(!previewCamera||run!=null)return;
@@ -157,56 +157,56 @@ partial class Studio {
   }
  }
  void VerifyCamera(string dir){
-  var items=new System.Collections.Generic.List<Item>{new Item{Camada=4},new Item{Camada=-2},new Item{Camada=4}};
+  var items=new System.Collections.Generic.List<Item>{new Item{Layer=4},new Item{Layer=-2},new Item{Layer=4}};
   var sorted=OrderForDisplay(items);
-  Expect(sorted[0]==items[1]&&sorted[1]==items[0]&&sorted[2]==items[2]&&OrderForDisplay(items)==sorted,"Cache de camadas mantém ordem estável");
-  items[2].Camada=-3;Expect(OrderForDisplay(items)[0]==items[2],"Troca de camada por script invalida ordem");
-  items[2]=new Item{Camada=-3};Expect(OrderForDisplay(items)[0]==items[2],"Substituição na mesma camada invalida ordem");
+  Expect(sorted[0]==items[1]&&sorted[1]==items[0]&&sorted[2]==items[2]&&OrderForDisplay(items)==sorted,"Stable layer cache");
+  items[2].Layer=-3;Expect(OrderForDisplay(items)[0]==items[2],"Script changes invalidate layer order");
+  items[2]=new Item{Layer=-3};Expect(OrderForDisplay(items)[0]==items[2],"Replacement invalidates order within layer");
   SetProject(Project.ClassicFixture(),null);
   foreach(var size in new[]{new Size(365,340),new Size(1920,1080),new Size(900,257)}){
    foreach(float scale in new[]{.4f,1f,3.25f,90f}){
     var v=new Projection(size,new RectangleF(0,0,1471,821),scale,new PointF(35.4f,-140.5f),36,false);
     var world=new PointF(1046.25f,712.75f);var again=v.World(v.Screen(world));
-    if(Math.Abs(world.X-again.X)>.002||Math.Abs(world.Y-again.Y)>.002)throw new Exception("Projeção inconsistente");
+    if(Math.Abs(world.X-again.X)>.002||Math.Abs(world.Y-again.Y)>.002)throw new Exception("Inconsistent projection");
    }
   }
-  Expect(true,"Projeção reversível em três proporções e quatro ampliações");
+  Expect(true,"Reversible projection at three aspect ratios and four zoom levels");
   Point anchor=new Point(view.Width/2+73,view.Height/2-43);
   var a=Viewport().World(anchor);
   ZoomAt(anchor,4);
   var b=Viewport().World(anchor);
-  Expect(Math.Abs(a.X-b.X)<.01&&Math.Abs(a.Y-b.Y)<.01,"Roda amplia em torno do cursor");
+  Expect(Math.Abs(a.X-b.X)<.01&&Math.Abs(a.Y-b.Y)<.01,"Wheel zoom around cursor");
   FrameSelection();
   var c=ScreenPoint(new PointF(pick.X,pick.Y));
-  Expect(Math.Abs(c.X-view.Width/2)<=1&&Math.Abs(c.Y-view.Height/2)<=1,"Atalho F centraliza objeto");
+  Expect(Math.Abs(c.X-view.Width/2)<=1&&Math.Abs(c.Y-view.Height/2)<=1,"F centers object");
   ResetView();
-  var foreground=new Layer2D{Name="Barcos",Number=2,Locked=true};
-  var background=new Layer2D{Name="Mar",Number=-1,Opacity=78,ParallaxX=45,ParallaxY=30};
+  var foreground=new Layer2D{Name="Boats",Number=2,Locked=true};
+  var background=new Layer2D{Name="Sea",Number=-1,Opacity=78,ParallaxX=45,ParallaxY=30};
   scene.Layers.AddRange(new[]{foreground,background});
-  Expect(!Selectable(pick)&&!HandleAt(ScreenPoint(Corner(pick,1,1)))&&!RotateHit(RotationPoint()),"Bloqueio de camada protege arraste e alças");
+  Expect(!Selectable(pick)&&!HandleAt(ScreenPoint(Corner(pick,1,1)))&&!RotateHit(RotationPoint()),"Layer lock protects drag and handles");
   foreground.Locked=false;foreground.Visible=false;
-  CaptureView(dir,"camada-oculta");
-  Expect(drawnCount==scene.Items.Count-1&&culledCount==1,"Camada oculta não é desenhada");
+  CaptureView(dir,"hidden-layer");
+  Expect(drawnCount==scene.Items.Count-1&&culledCount==1,"Hidden layer skipped");
   foreground.Visible=true;
   scene.Camera.Width=420;scene.Camera.Height=260;scene.Camera.ZoomPercent=150;
   scene.Camera.LagMs=240;
   var configPath=Path.Combine(dir,"camera.ely");p.Save(configPath);
   var serialized=Project.Load(configPath);
-  Expect(serialized.Scenes[0].Layers.Count==2&&serialized.Scenes[0].Camera.Width==420,"Camadas e câmera persistem no XML");
+  Expect(serialized.Scenes[0].Layers.Count==2&&serialized.Scenes[0].Camera.Width==420,"Layers and camera persist in XML");
   serialized.Release();
-  // Usa as instâncias do exemplo criado pelo teste.
+  // Use only the example created by this test.
   EnterScene(scene);
-  Expect(Math.Abs(gameCamera.Width-280)<.01&&gameCamera.Target==player,"Câmera segue o jogador com zoom configurado");
+  Expect(Math.Abs(gameCamera.Width-280)<.01&&gameCamera.Target==player,"Camera follows player at configured zoom");
   float startX=gameCamera.X;
   player.X=800;gameCamera.Tick(.04f);
-  Expect(gameCamera.X>startX&&gameCamera.X<player.X,"Seguimento amortecido");
+  Expect(gameCamera.X>startX&&gameCamera.X<player.X,"Damped following");
   gameCamera.Center(10000,-20);
-  Expect(Math.Abs(gameCamera.Bounds.Right-W)<.01&&Math.Abs(gameCamera.Bounds.Top)<.01,"Enquadramento fica dentro do mundo");
+  Expect(Math.Abs(gameCamera.Bounds.Right-W)<.01&&Math.Abs(gameCamera.Bounds.Top)<.01,"Frame stays inside world");
   var delta=LayerShift(background,Viewport());
-  Expect(Math.Abs(delta.X-(gameCamera.X-W*.5f)*.55f)<.01,"Paralaxe por eixo ajusta o deslocamento visual");
-  gameCamera.Follow(player);gameCamera.Snap();CaptureView(dir,"camera-teste");
-  Expect(culledCount>0&&drawnCount>0,"Recorte evita desenho de sprites distantes");
+  Expect(Math.Abs(delta.X-(gameCamera.X-W*.5f)*.55f)<.01,"Per-axis parallax shifts rendering");
+  gameCamera.Follow(player);gameCamera.Snap();CaptureView(dir,"camera-test");
+  Expect(culledCount>0&&drawnCount>0,"Culling skips distant sprites");
   Toggle();SetProject(Project.ClassicFixture(),null);
-  Expect(editorZoom==1&&pan==PointF.Empty,"Reinício de projeto repõe enquadramento");
+  Expect(editorZoom==1&&pan==PointF.Empty,"New project resets camera");
  }
 }

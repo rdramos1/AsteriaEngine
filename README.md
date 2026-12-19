@@ -1,30 +1,34 @@
 # Astéria Engine
 
-Editor de jogos 2D para Windows em C# com WinForms e GDI+. A versão atual fica em [VERSION](VERSION). Mantenha **AsteriaEngine.exe** e **Asteria.Runtime.dll** juntos. A exportação incorpora o runtime no jogo.
+Build Windows 2D games with C#, WinForms and GDI+. See [VERSION](VERSION) for the current release and [CHANGELOG](CHANGELOG.md) for changes. Keep **AsteriaEngine.exe** and **Asteria.Runtime.dll** together. Exported editor games embed the runtime.
 
-## Criar um jogo em outro projeto
+## Build and test
 
-Consulte o [guia do SDK](sdk/LEIA-ME.md). Na raiz do repositório, rode `./sdk/Empacotar.ps1 -Recompilar` no PowerShell 7. O processo compila a engine, verifica a biblioteca e testa ambos os projetos em uma pasta independente. Em Distribuicao ficam AsteriaSDK.zip, Orion.exe, uma captura e os hashes. Entregue só o ZIP ao desenvolvedor do jogo.
-
-## Compilar
-
-No Windows com PowerShell 7 e o compilador do .NET Framework 4.x de 64 bits instalado, execute na raiz do repositório:
+Use Windows x64, PowerShell 7 and the .NET Framework 4.x compiler in Framework64. No package feed is required.
 
 ```powershell
-.\Compilar.ps1
+./Build.ps1
+./sdk/Package.ps1
 ```
 
-O comando gera o editor, executa a regressão em segundo plano e publica o binário na raiz se os testes passarem. Use `-SomenteCompilar` para pular a suíte. A pasta build recebe os intermediários e registros. Os testes com arquivos antigos só rodam quando as cópias locais em tests estiverem disponíveis.
+Build.ps1 compiles the runtime and editor, runs the regression suite in the background and copies the binaries to the repository root after success. Use -BuildOnly to skip the suite. The build directory holds versioned intermediates and test reports. Extra legacy checks run when local fixtures are available under tests.
 
-## Usar
+Package.ps1 validates an extracted SDK in a temporary directory, tests the external API and builds two games. Use -Rebuild to run both steps together. Distribution contains AsteriaSDK.zip, Orion.exe, a screenshot and checksums. Share the ZIP with game developers.
 
-Crie uma cena ou abra um .ely. B abre a paleta. Selecione um mapa, uma camada e um pincel. F5 inicia a simulação. Autorize apenas código C# de confiança, que tem as permissões da sua conta. F1 abre a documentação integrada.
+## Start here
 
-- **src** contém motor, editor, exportador, exemplos internos e testes.
-- **docs** contém os modelos do manual e referência. O build substitui a versão nos documentos e no código.
-- **tools** contém a geração do ícone e auditoria de partidas.
-- **Exemplos**, **Evidencias**, **Historico** e **Projetos** são pastas locais fora do Git. Guarde seus jogos em Projetos. A pasta Historico inclui um índice e um restaurador para as entregas antigas.
+- [Editor quick start](docs/GettingStarted.md), [manual](docs/Manual.md) and [C# API](docs/API.md)
+- [SDK for independent games](sdk/README.md)
+- [Migration from earlier releases](docs/Migration.md)
 
-## Próxima correção
+The editor requests confirmation before running project scripts. C# has the permissions of your account. Review every dependency first.
 
-Atualize VERSION, registre a mudança em CHANGELOG.md e rode a compilação completa. Confira o diff antes de criar o commit. Marque o commit aprovado com o número precedido por v. Mantenha o nome do executável estável.
+## Repository layout
+
+- src/Core builds Asteria.Runtime.dll. The rest of src contains editor UI, tests and the player exporter.
+- sdk contains the game template, Orion example, packaging scripts and API tests.
+- docs supplies the embedded editor reference. Build replaces the version marker.
+- tools generates the icon and audits performance runs.
+- Local games, history, generated binaries and evidence stay outside version control.
+
+To release a patch, edit VERSION, update CHANGELOG.md, build and test both editor and SDK and review the diff. Tag the approved commit with the version prefixed by v. Keep binary names stable.

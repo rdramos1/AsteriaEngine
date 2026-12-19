@@ -33,26 +33,26 @@ internal sealed class SampleClip {
  internal SampleClip(byte[] bytes){
   Bytes=bytes;
   using(var r=new BinaryReader(new MemoryStream(bytes,false))){
-   if(r.ReadInt32()!=0x46464952)throw new InvalidDataException("O arquivo não é RIFF.");
+   if(r.ReadInt32()!=0x46464952)throw new InvalidDataException("Not a RIFF file.");
    r.ReadInt32();
-   if(r.ReadInt32()!=0x45564157)throw new InvalidDataException("O áudio deve ser WAVE.");
+   if(r.ReadInt32()!=0x45564157)throw new InvalidDataException("Expected WAVE audio.");
    while(r.BaseStream.Position+8<=bytes.Length){
     int tag=r.ReadInt32(),size=r.ReadInt32();long next=r.BaseStream.Position+(long)size;
-    if(size<0||next>bytes.Length)throw new InvalidDataException("Trecho WAV truncado.");
+    if(size<0||next>bytes.Length)throw new InvalidDataException("Truncated WAV chunk.");
     if(tag==0x20746d66){
-     if(size<16||r.ReadUInt16()!=1)throw new InvalidDataException("Use WAV PCM sem compressão.");
+     if(size<16||r.ReadUInt16()!=1)throw new InvalidDataException("Use uncompressed PCM WAV.");
      Channels=r.ReadUInt16();Rate=r.ReadInt32();r.ReadInt32();Stride=r.ReadUInt16();Depth=r.ReadUInt16();
      if(Channels<1||Channels>2||Rate<1000||Rate>384000||(Depth!=8&&Depth!=16)||Stride!=Channels*Depth/8)
-      throw new InvalidDataException("Formato esperado: WAV PCM mono ou estéreo de 8 ou 16 bits.");
+      throw new InvalidDataException("Expected mono or stereo 8-bit or 16-bit PCM WAV.");
     }else if(tag==0x61746164&&Stride>0){
-     if(size%Stride!=0)throw new InvalidDataException("Amostra PCM incompleta.");
+     if(size%Stride!=0)throw new InvalidDataException("Incomplete PCM sample.");
      Start=(int)r.BaseStream.Position;Frames=size/Stride;
      if(Frames>0)return;
     }
     r.BaseStream.Position=next+size%2;
    }
   }
-  throw new InvalidDataException("WAV sem amostras.");
+  throw new InvalidDataException("WAV has no samples.");
  }
  internal int Sample(int frame,int channel){
   int pos=Start+frame*Stride+(Channels==1?0:channel*Depth/8);
@@ -85,7 +85,7 @@ internal sealed class AudioMixer:IDisposable {
  bool closed;
  internal void Play(Asset asset,Asteria.AudioChannel channel,float volume,bool loop,float pan,bool silent){
   var sample=new SampleClip(asset.Data);
-  if(float.IsNaN(volume)||float.IsNaN(pan))throw new ArgumentException("Ganho de áudio inválido.");
+  if(float.IsNaN(volume)||float.IsNaN(pan))throw new ArgumentException("Invalid audio gain.");
   lock(gate){
    if(closed)return;
    if(channel==Asteria.AudioChannel.Music)voices.RemoveAll(v=>v.Channel==channel);
@@ -96,7 +96,7 @@ internal sealed class AudioMixer:IDisposable {
    voices.Add(new Voice{Sample=sample,Volume=Math.Max(0,Math.Min(1,volume)),Channel=channel,Loop=loop,Pan=Math.Max(-1,Math.Min(1,pan))});
    Requests++;LastResource=asset.ResourceId;LastBus=channel;
    if(!silent&&(output==null||!output.IsAlive)){
-    output=new Thread(Pump){IsBackground=true,Name="Astéria • saída PCM"};
+    output=new Thread(Pump){IsBackground=true,Name="Astéria • PCM output"};
     output.Start();
    }
    if(!silent)wake.Set();
@@ -110,7 +110,7 @@ internal sealed class AudioMixer:IDisposable {
  }
  readonly float[] work=new float[Chunk*2];
  internal void Mix(short[] target){
-  if(target.Length!=Chunk*2)throw new ArgumentException("Tamanho de saída incorreto.");
+  if(target.Length!=Chunk*2)throw new ArgumentException("Incorrect output size.");
   Array.Clear(work,0,work.Length);
   lock(gate){
    if(!Paused)for(int i=voices.Count-1;i>=0;i--){
@@ -135,8 +135,8 @@ internal sealed class AudioMixer:IDisposable {
   }
   for(int i=0;i<target.Length;i++)target[i]=(short)Math.Max(-32768,Math.Min(32767,work[i]));
  }
- // O dispositivo recebe três blocos de PCM estéreo. CALLBACK_EVENT acorda o
- // gravador quando um bloco termina. Sem canais ativos, a thread permanece suspensa.
+ // The device queues three stereo PCM buffers. CALLBACK_EVENT wakes
+ // the writer on completion. The writer sleeps when no channels are active.
  [StructLayout(LayoutKind.Sequential,Pack=2)]
  struct Format {public ushort Tag,Channels;public uint Samples,Bytes;public ushort Alignment,Bits,Extra;}
  [StructLayout(LayoutKind.Sequential)]
@@ -147,7 +147,7 @@ internal sealed class AudioMixer:IDisposable {
  [DllImport("winmm.dll")]static extern uint waveOutReset(IntPtr device);
  [DllImport("winmm.dll")]static extern uint waveOutUnprepareHeader(IntPtr device,IntPtr header,int size);
  [DllImport("winmm.dll")]static extern uint waveOutClose(IntPtr device);
- static void Verify(uint result){if(result!=0)throw new IOException("Dispositivo de áudio indisponível • "+result);}
+ static void Verify(uint result){if(result!=0)throw new IOException("Audio device unavailable • "+result);}
  void Pump(){
   IntPtr device=IntPtr.Zero;
   var areas=new IntPtr[3];var headers=new IntPtr[3];var queued=new bool[3];

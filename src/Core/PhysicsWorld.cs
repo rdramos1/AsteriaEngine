@@ -46,7 +46,7 @@ internal sealed class PhysicsWorld {
   }
  }
  static double SafeNumber(double v){
-  if(double.IsNaN(v)||double.IsInfinity(v))throw new ArithmeticException("Velocidade ou deslocamento inválido.");
+  if(double.IsNaN(v)||double.IsInfinity(v))throw new ArithmeticException("Invalid speed or offset.");
   return Math.Min(100000,Math.Max(-100000,v));
  }
  void AdvanceVelocity(float dt){

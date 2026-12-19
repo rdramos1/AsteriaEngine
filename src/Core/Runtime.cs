@@ -31,13 +31,13 @@ public class "+name+@" : Behaviour
     {
         if (Math.Abs(x - Self.X) > 1) x = Self.X;
         if (Math.Abs(y - Self.Y) > 1) y = Self.Y;
-        int dx = Input.Axis(""Esquerda"", ""Direita"");
-        int dy = Input.Axis(""Cima"", ""Baixo"");
+        int dx = Input.Axis(""Left"", ""Right"");
+        int dy = Input.Axis(""Up"", ""Down"");
         x = Math.Max(0, Math.Min(SceneWidth, x + Speed * dt * dx));
         y = Math.Max(0, Math.Min(SceneHeight, y + Speed * dt * dy));
         Self.X = (int)Math.Round(x);
         Self.Y = (int)Math.Round(y);
-        if (Input.Held(""Girar"")) Self.Grau += Turn;
+        if (Input.Held(""Turn"")) Self.Rotation += Turn;
     }
 
     public override void Stop() { }

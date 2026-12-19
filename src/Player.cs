@@ -30,7 +30,7 @@ using System.Windows.Forms;
 [assembly:AssemblyProduct(""Astéria Player"")]
 class Program {
  [STAThread] static int Main(string[] args){
-  bool verify=args.Length==1&&args[0]==""--verificar"";
+  bool verify=args.Length==1&&args[0]==""--verify"";
   try {
    using(var stream=Assembly.GetExecutingAssembly().GetManifestResourceStream(""AstEngine.bin""))
    using(var r=new System.IO.BinaryReader(stream)){
@@ -48,14 +48,14 @@ class Program {
  }
 }";
  void ExportRun(){
-  using(var d=new SaveFileDialog{Filter="Jogo Windows|*.exe",DefaultExt="exe",FileName="MeuJogo.exe",Title="Compilar e executar • Windows"}){
+  using(var d=new SaveFileDialog{Filter="Windows game|*.exe",DefaultExt="exe",FileName="MyGame.exe",Title="Build and run • Windows"}){
    if(d.ShowDialog(this)!=DialogResult.OK)return;
-   if(String.Equals(d.FileName,Application.ExecutablePath,StringComparison.OrdinalIgnoreCase))throw new Exception("Escolha outro nome.");
+   if(String.Equals(d.FileName,Application.ExecutablePath,StringComparison.OrdinalIgnoreCase))throw new Exception("Choose another name.");
    var names=p.AllObjects().SelectMany(o=>o.Components).Where(l=>!l.Disabled).Select(l=>Lookup(l.Id)).Where(s=>s!=null).Select(s=>s.Name).Distinct().ToArray();
-   if(names.Length>0&&MessageBox.Show(this,"Compilar os scripts vinculados de todas as cenas e abrir o jogo?\n\n"+string.Join(", ",names)+"\n\nO jogo poderá acessar arquivos e rede com sua conta. Continue apenas com código de confiança.","Astéria • Compilar e executar",MessageBoxButtons.YesNo,MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2)!=DialogResult.Yes)return;
+   if(names.Length>0&&MessageBox.Show(this,"Compile linked scripts in all scenes and launch the game?\n\n"+string.Join(", ",names)+"\n\nThe game can access files and the network as your user. Only continue with trusted code.","Astéria • Build and run",MessageBoxButtons.YesNo,MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2)!=DialogResult.Yes)return;
    UseWaitCursor=true;
    try{Package(d.FileName);}finally{UseWaitCursor=false;}
-   Message("Jogo compilado em "+d.FileName);
+   Message("Game built at "+d.FileName);
    Process.Start(new ProcessStartInfo(d.FileName){WorkingDirectory=Path.GetDirectoryName(d.FileName),UseShellExecute=true});
   }
  }
@@ -72,7 +72,7 @@ class Program {
     File.Copy(Application.ExecutablePath,engine);args.EmbeddedResources.Add(engine);
     var links=p.AllObjects().SelectMany(o=>o.Components).Where(l=>!l.Disabled).Select(l=>l.Id).Distinct();
     foreach(var id in links){
-     var src=Lookup(id);if(src==null)throw new Exception("Referência C# ausente.");
+     var src=Lookup(id);if(src==null)throw new Exception("Missing C# reference.");
      int index=p.Sources.IndexOf(src);
      string dll=Path.Combine(temp,"Script"+index+".dll");
      Build(src.Name,src.Text,dll);args.EmbeddedResources.Add(dll);
@@ -86,7 +86,7 @@ class Program {
     args.EmbeddedResources.Add(data);
     var startup=Launcher;
     if(labCases>0){
-     if(!testing||bundle!=null)throw new InvalidOperationException("Lançamento de teste indisponível.");
+     if(!testing||bundle!=null)throw new InvalidOperationException("Test launch unavailable.");
      startup=Launcher.Replace("class Program","class RouteLabLauncher")
       .Replace("if(verify)return (int)engine.GetType(\"AsteriaPlayer\").GetMethod(\"ValidatePackage\").Invoke(null,null);","")
       .Replace("engine.GetType(\"AsteriaPlayer\").GetMethod(\"Launch\").Invoke(null,null);","return (int)engine.GetType(\"RouteLab\").GetMethod(\"Play\").Invoke(null,new object[]{"+labCases+"});")
@@ -105,7 +105,7 @@ class Program {
   }
  }
  internal static int ValidateBundle(Assembly game){
-  // A validação nunca instancia componentes. A cena é desenhada sem executar seus scripts.
+  // Package validation draws the scene without constructing script components.
   testing=true;
   using(var studio=new Studio(game)){
    studio.bundle=game;studio.SetProject(GameProject(game),null);
@@ -134,11 +134,11 @@ class Program {
   return 0;
  }
  void CheckPlayer(string path){
-  var info=new ProcessStartInfo(path,"--verificar"){UseShellExecute=false,RedirectStandardError=true,CreateNoWindow=true,WindowStyle=ProcessWindowStyle.Hidden,WorkingDirectory=Path.GetDirectoryName(path)};
+  var info=new ProcessStartInfo(path,"--verify"){UseShellExecute=false,RedirectStandardError=true,CreateNoWindow=true,WindowStyle=ProcessWindowStyle.Hidden,WorkingDirectory=Path.GetDirectoryName(path)};
   using(var child=Process.Start(info)){
-   if(!child.WaitForExit(30000)){child.Kill();throw new Exception("Tempo excedido na validação do pacote de teste.");}
+   if(!child.WaitForExit(30000)){child.Kill();throw new Exception("Timed out validating the test package.");}
    if(child.ExitCode!=0)throw new Exception(child.StandardError.ReadToEnd());
-   Expect(child.ExitCode==0,"Player em processo próprio, leitura de recursos e desenho sem executar scripts • "+Path.GetFileName(path)+" • retorno "+child.ExitCode);
+   Expect(child.ExitCode==0,"Separate player process loads assets and draws without running scripts • "+Path.GetFileName(path)+" • exit code "+child.ExitCode);
   }
  }
  static Project GameProject(Assembly game){

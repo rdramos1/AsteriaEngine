@@ -1,0 +1,130 @@
+using System;
+using System.IO;
+using System.Linq;
+using System.Drawing;
+using System.Drawing.Imaging;
+using System.Drawing.Drawing2D;
+using System.Collections.Generic;
+using System.Windows.Forms;
+
+public partial class Project {
+ // Star Route is an editable two-level demo.
+ static Asset Artwork(Project p,string name,int w,int h,Action<Graphics> paint){
+  using(var image=new Bitmap(w,h))
+  using(var g=Graphics.FromImage(image))
+  using(var bytes=new MemoryStream()){
+   g.SmoothingMode=SmoothingMode.AntiAlias;paint(g);
+   image.Save(bytes,ImageFormat.Png);
+   var a=p.Add(name+".png",bytes.ToArray(),false);
+   a.Folder="Sprites/Route";return a;
+  }
+ }
+ static Asset AnimatedGem(Project p){
+  return Artwork(p,"Prism",64*12,64,g=>{
+   for(int i=0;i<12;i++){
+    var state=g.Save();
+    double angle=i*Math.PI/6;
+    float dy=(float)Math.Sin(angle)*3;
+    g.TranslateTransform(32,33+dy);
+    using(var halo=new SolidBrush(Color.FromArgb(35,255,222,100))){
+     for(int radius=29;radius>18;radius-=4)g.FillEllipse(halo,-radius,-radius,2*radius,2*radius);
+    }
+    int side=(int)(Math.Cos(angle)*8);
+    g.FillPolygon(Brushes.LightGoldenrodYellow,new[]{new Point(0,-22),new Point(15,0),new Point(0,22),new Point(-15,0)});
+    g.FillPolygon(Brushes.Gold,new[]{new Point(0,-22),new Point(15,0),new Point(side,4)});
+    g.FillPolygon(Brushes.Orange,new[]{new Point(0,22),new Point(15,0),new Point(side,4)});
+    g.FillPolygon(Brushes.DarkOrange,new[]{new Point(0,22),new Point(-15,0),new Point(side,4)});
+    float r=3+(float)Math.Sin(angle)*2;
+    g.FillPolygon(Brushes.White,new[]{new PointF(10,-13-r*1.6f),new PointF(11,-14),new PointF(10+r,-13),new PointF(11,-12),new PointF(10,-13+r*1.6f),new PointF(9,-12),new PointF(10-r,-13),new PointF(9,-14)});
+    g.Restore(state);g.TranslateTransform(64,0);
+   }
+  });
+ }
+ static Asset Reef(Project p){
+  return Artwork(p,"Reefs",128,64,g=>{
+   using(var sea=new SolidBrush(Color.FromArgb(145,40,181,183)))
+   using(var shade=new SolidBrush(Color.FromArgb(19,52,81)))
+   using(var rock=new SolidBrush(Color.FromArgb(43,82,111)))
+   using(var top=new SolidBrush(Color.FromArgb(84,133,152)))
+   using(var foam=new Pen(Color.FromArgb(189,175,248,228),2)){
+    g.FillEllipse(sea,0,0,64,64);
+    g.DrawArc(foam,2,2,60,60,187,132);
+    g.DrawArc(foam,2,2,60,60,33,62);
+    foreach(var b in new Brush[]{shade,rock,top}){
+     g.FillPolygon(b,new[]{new Point(5,34),new Point(15,17),new Point(35,11),new Point(56,26),new Point(53,45),new Point(40,55),new Point(19,53)});
+     g.TranslateTransform(0,-4);
+    }
+    g.ResetTransform();g.DrawArc(foam,77,12,24,9,5,152);g.DrawArc(foam,92,38,17,8,21,127);
+   }
+  });
+ }
+ const string RouteScript=@"using Asteria;
+public class Crossing : Behaviour
+{
+    public int Required = 3;
+    public string NextScene = ""Iris Lighthouse"";
+
+    public override void Start()
+    {
+        Hud.Caption = SceneName;
+        Hud.GoalLabel = ""Prisms"";
+        Hud.Notify(SceneName == NextScene ? ""Find the northern passage"" : ""Use WASD or arrow keys to sail"", 4);
+    }
+
+    public override void OnEvent(SceneEvent signal)
+    {
+        if (signal.Name != ""prism"") return;
+        Hud.Notify(""+1 point   ·   Light prism"", 1.3f);
+        Log(""Prisms collected: "" + GoalsCompleted());
+        if (GoalsCompleted() >= Required && SceneName != NextScene)
+            LoadScene(NextScene);
+    }
+}";
+ public static Project Route(){
+  var p=Example();p.StartScene=0;p.Folders.AddRange(new[]{"Sprites/Route","Templates"});
+  var sheet=AnimatedGem(p);var reef=Reef(p);
+  var first=p.Scenes[0];first.Name="North Channel";
+  var gem=first.Items.First(o=>o.Name=="Crystal");
+  var clip=new SpriteClip{Name="Glow"};
+  for(int i=0;i<12;i++)clip.Frames.Add(new SpriteFrame{AssetId=sheet.ResourceId,Columns=12,Column=i,Duration=78});
+  gem.Clips.Add(clip);gem.DefaultClip=clip.Name;gem.Width=gem.Height=60;
+  gem.ColliderWidth=gem.ColliderHeight=34;gem.Body.Shape=Asteria.ColliderKind.Circle;
+  var model=new Prefab{Name="Light prism",Folder="Templates"};model.Update(gem);p.Prefabs.Add(model);
+  var crystal=p.Sources.First(s=>s.Name=="Crystal.cs");
+  crystal.Text=crystal.Text.Replace("CompleteGoal();","CompleteGoal();\n        Emit(\"prism\", 1);");
+  var route=new Source{Name="Crossing.cs",Folder="Scripts",Text=RouteScript};p.Sources.Add(route);
+  first.Items.RemoveAll(o=>o.Name=="Crystal"||o.Name=="Mine");
+  var boat=first.Items.First(o=>o.IsPlayer);
+  boat.Components.Add(new Link{Id=route.Id});boat.Body.ClampCollider=true;
+  boat.Body.Shape=Asteria.ColliderKind.Circle;boat.X=95;boat.Y=283;
+  var next=new Scene{Name="Iris Lighthouse"};p.Scenes.Add(next);
+  foreach(var o in first.Items)next.Items.Add(o.NewInstance());
+  foreach(var level in p.Scenes){
+   bool last=level==next;
+   var target=level.Items.First(o=>o.IsPlayer);
+   level.Camera=new CameraSettings{Width=760,Height=430,FollowPlayer=true,TargetId=target.Id,PixelArt=true,
+    LagMs=130,DeadX=65,DeadY=46,OffsetX=55};
+   level.Layers.Add(new Layer2D{Number=-1,Name="Ocean",Locked=true});
+   level.Layers.Add(new Layer2D{Number=0,Name="Reefs and islands"});
+   level.Layers.Add(new Layer2D{Number=1,Name="Prisms"});
+   level.Layers.Add(new Layer2D{Number=2,Name="Sailboat"});
+   var plane=new TilePlane{Size=40,Number=0,Name="Reefs"};level.Maps.Add(plane);
+   var rock=new TileCell{Image=reef.ResourceId,Columns=2,Solid=true};
+   var waves=new TileCell{Image=reef.ResourceId,Columns=2,Column=1};
+   for(int y=0;y<13;y++){
+    if(last?y>=5:y<=6)plane.Set(8,y,rock);
+    if(last?y<=7:y>=5)plane.Set(15,y,rock);
+   }
+   for(int x=1;x<23;x+=3)for(int y=2;y<13;y+=4)if(plane.Get(x,y)==null)plane.Set(x,y,waves);
+   level.Items.Add(model.Spawn(237,last?230:348));
+   level.Items.Add(model.Spawn(465,last?193:270));
+   level.Items.Add(model.Spawn(790,last?236:134));
+   if(last){
+    var islands=level.Items.Where(o=>o.Name=="Island").ToArray();
+    islands[1].Y=75;islands[1].X=875;
+    islands[2].X=204;islands[2].Y=451;
+   }
+  }
+  return p;
+ }
+}

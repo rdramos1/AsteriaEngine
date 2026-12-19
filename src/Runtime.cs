@@ -13,7 +13,7 @@ partial class Studio {
  string diagnostics;
  static bool Supported(Type t){return t==typeof(int)||t==typeof(float)||t==typeof(double)||t==typeof(bool)||t==typeof(string);}
  static object ConvertField(Type type,string value){
-  if(!Supported(type))throw new Exception("Tipo de campo não configurável.");
+  if(!Supported(type))throw new Exception("Unsupported field type.");
   return Convert.ChangeType(value,type,CultureInfo.InvariantCulture);
  }
  Type Build(string name,string text,string dest=null){
@@ -23,10 +23,14 @@ partial class Studio {
    var opts=new CompilerParameters{GenerateExecutable=false,GenerateInMemory=dest==null,OutputAssembly=dest,WarningLevel=4};
    opts.ReferencedAssemblies.AddRange(new[]{"System.dll","System.Core.dll","System.Drawing.dll","System.Windows.Forms.dll",typeof(Asteria.Behaviour).Assembly.Location,Application.ExecutablePath});
    var r=provider.CompileAssemblyFromSource(opts,text);
+   if(r.Errors.HasErrors){
+    var migrated=LegacyScript.RetrySource(text,r.Errors);
+    if(migrated!=text)r=provider.CompileAssemblyFromSource(opts,migrated);
+   }
    diagnostics=string.Join(Environment.NewLine,r.Errors.Cast<CompilerError>().Select(e=>name+" ("+e.Line+","+e.Column+") "+e.ErrorNumber+" "+e.ErrorText));
    if(r.Errors.HasErrors)throw new Exception(diagnostics);
    var candidates=(dest==null?r.CompiledAssembly:Assembly.Load(System.IO.File.ReadAllBytes(dest))).GetExportedTypes().Where(t=>typeof(Asteria.Behaviour).IsAssignableFrom(t)&&!t.IsAbstract&&!t.ContainsGenericParameters).ToArray();
-   if(candidates.Length!=1||candidates[0].GetConstructor(Type.EmptyTypes)==null)throw new Exception(name+" precisa de uma classe pública concreta derivada de Behaviour com construtor público sem argumentos.");
+   if(candidates.Length!=1||candidates[0].GetConstructor(Type.EmptyTypes)==null)throw new Exception(name+" requires a public concrete Behaviour class with a public parameterless constructor.");
    if(dest==null)RememberType(name,text,candidates[0]);
    return candidates[0];
   }
@@ -38,10 +42,10 @@ partial class Studio {
   foreach(var item in ScriptScope(current))foreach(var link in item.Components){
    if(link.Disabled)continue;
    var src=Lookup(link.Id);
-   if(src==null)throw new Exception("Script não encontrado em "+item.Nome);
+   if(src==null)throw new Exception("Script not found in "+item.Name);
    try{
     if(!types.ContainsKey(src.Id))types[src.Id]=bundle==null?Build(src.Name,src.Text):Packed(src);
-   }catch(Exception e){throw new Exception(item.Nome+" • "+e.Message);}
+   }catch(Exception e){throw new Exception(item.Name+" • "+e.Message);}
   }
   foreach(var item in run)InstallScripts(item);
   foreach(var b in live)b.Start();
@@ -53,12 +57,12 @@ partial class Studio {
    Type t=types[link.Id];
    var b=(Asteria.Behaviour)Activator.CreateInstance(t);
    b.Camera=gameCamera;b.SceneWidth=W;b.SceneHeight=H;b.SceneName=current.Name;b.Request=RequestScene;
-   b.Input=input;ConnectGame(b,item);b.Self=item;b.Key=k=>keys.Contains(k);b.Find=n=>run.FirstOrDefault(v=>v.Nome==n);
+   b.Input=input;ConnectGame(b,item);b.Self=item;b.Key=k=>keys.Contains(k);b.Find=n=>run.FirstOrDefault(v=>v.Name==n);
    ConfigureDebug(b);b.Score=()=>score;
    b.PlaySound=()=>PlayItem(item);
    foreach(var setting in link.Fields){
     var field=t.GetField(setting.Name,BindingFlags.Public|BindingFlags.Instance);
-    if(field==null||field.IsInitOnly)throw new Exception(t.Name+" • revise Campos de "+item.Nome+" ("+setting.Name+")");
+    if(field==null||field.IsInitOnly)throw new Exception(t.Name+" • check Fields for "+item.Name+" ("+setting.Name+")");
     field.SetValue(b,ConvertField(field.FieldType,setting.Value));
    }
    live.Add(b);
@@ -72,42 +76,61 @@ partial class Studio {
  bool Trust(Scene target){
   var names=ScriptScope(target).SelectMany(o=>o.Components).Where(l=>!l.Disabled).Select(l=>Lookup(l.Id)).Where(s=>s!=null).Select(s=>s.Name).Distinct().ToArray();
   if(!target.Items.Any(o=>o.Components.Any(l=>!l.Disabled)))return true;
-  if(testing)throw new InvalidOperationException("O teste não concede confiança a projetos carregados.");
-  return MessageBox.Show(this,"Executar C# em "+target.Name+" e nos prefabs disponíveis?\n\n"+string.Join(", ",names)+"\n\nO código roda com as permissões da sua conta, inclusive acesso a arquivos e rede. Não há isolamento. Prossiga somente se você revisou e confia em todos os scripts.","Astéria Engine @VERSION@ • Autorizar execução local",MessageBoxButtons.YesNo,MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2)==DialogResult.Yes;
+  if(testing)throw new InvalidOperationException("Tests cannot authorize loaded projects.");
+  return MessageBox.Show(this,"Run C# in "+target.Name+" and available prefabs?\n\n"+string.Join(", ",names)+"\n\nCode runs with your account permissions, including file and network access. There is no sandbox. Only continue if you have reviewed and trust every script.","Astéria Engine @VERSION@ • Allow local execution",MessageBoxButtons.YesNo,MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2)==DialogResult.Yes;
  }
  void Frame(float dt){
   SampleControls(dt);
   foreach(var b in live){
    if(!run.Contains(b.Self))continue;
-   try{b.Update(dt);}catch(Exception e){throw new Exception(b.Self.Nome+" / "+b.GetType().Name+".Update — "+e.Message);}
+   try{b.Update(dt);}catch(Exception e){throw new Exception(b.Self.Name+" / "+b.GetType().Name+".Update — "+e.Message);}
   }
  }
 }
 partial class Studio {
  int VerifyScripts(string dir,int width,int height){
-  p.Folders.Add("Scripts/Teste");MoveFile(p.Sources[0],"Scripts/Teste");
-  MoveFile(p.Assets[3],"Scripts/Teste");
+  string legacy=@"using Asteria;
+public class LegacyProbe:Behaviour {
+ public override void Start(){
+  Self.Nome=""Self.Grau"";
+  Self.Camada=2;Self.Largura=21;Self.Altura=34;
+  Self.Grau=7;Self.Papel=""Jogador"";
+ }
+}";
+  var legacyType=Build("LegacyProbe.cs",legacy);
+  var probe=(Asteria.Behaviour)Activator.CreateInstance(legacyType);
+  probe.Self=new Item();probe.Start();
+  Expect(probe.Self.Name=="Self.Grau"&&probe.Self.Layer==2&&probe.Self.Width==21&&probe.Self.Height==34&&probe.Self.Rotation==7&&probe.Self.IsPlayer,"Legacy compiler resolves Item members without rewriting text literals");
+  var bindings=new Asteria.InputFrame();
+  bindings.Bind(new[]{new ControlAction("Direita",Keys.D)});
+  bindings.Capture(new HashSet<Keys>{Keys.D},.01f);
+  Expect(bindings.Held("Right")&&bindings.Held("Direita"),"Legacy and English input names resolve to the same action");
+  p.Folders.Add("Scripts/Test");MoveFile(p.Sources[0],"Scripts/Test");
+  MoveFile(p.Assets[3],"Scripts/Test");
   pick.Components[0].Fields.Add(new Setting{Name="Speed",Value="300"});
-  string file=System.IO.Path.Combine(dir,"Giro.cs");
+  string file=System.IO.Path.Combine(dir,"Spin.cs");
   System.IO.File.WriteAllText(file,@"using Elyndor;
-public class Giro : Behaviour {
+public class Spin : Behaviour {
  public override void Start(){Self.Camada=15;}
  public override void Update(float dt){Move(0,2);}
  public override void Stop(){Self.Camada=16;}
 }");
   ImportFile(file);Attach(p.Sources[1]);
   if(attached.Items.Count!=2||tree.SelectedNode.Tag!=p.Sources[1])return 20;
+  var legacyPlayer=System.IO.Path.Combine(dir,"LegacyScriptGame.exe");
+  Package(legacyPlayer);CheckPlayer(legacyPlayer);
+  Expect(p.Sources[1].Text.Contains("Self.Camada=15;"),"Legacy script export preserves original project source");
   string path3=System.IO.Path.Combine(dir,"studio3.ely");
   p.Save(path3);SetProject(Project.Load(path3),path3);
-  if(pick.Largura!=width||pick.Altura!=height||pick.Components.Count!=2||p.Assets[3].Folder!="Scripts/Teste"||p.Sources[0].Folder!="Scripts/Teste"||pick.Camada==15)return 21;
+  if(pick.Width!=width||pick.Height!=height||pick.Components.Count!=2||p.Assets[3].Folder!="Scripts/Test"||p.Sources[0].Folder!="Scripts/Test"||pick.Layer==15)return 21;
   try{Build("Bad.cs","public class Broken {\n ! }");return 22;}catch(Exception e){if(!e.Message.Contains("Bad.cs (2,"))return 23;}
-  // Apenas código de exemplo gerado pelo próprio teste.
-  if(p.Sources.Count!=2||p.Sources[0].Text.Replace("\r","")!=Source.Template("Veleiro").Replace("\r","")||p.Sources[1].Text.Replace("\r","")!=System.IO.File.ReadAllText(file).Replace("\r",""))return 24;
+  // Only example code generated by the test itself.
+  if(p.Sources.Count!=2||p.Sources[0].Text.Replace("\r","")!=Source.Template("Sailboat").Replace("\r","")||p.Sources[1].Text.Replace("\r","")!=System.IO.File.ReadAllText(file).Replace("\r",""))return 24;
   run=scene.Items.Select(v=>v.Copy()).ToList();var o=run.Last();int x=o.X,y=o.Y;
-  StartScripts();if(o.Camada!=15)return 25;
+  StartScripts();if(o.Layer!=15)return 25;
   keys.Add(Keys.D);keys.Add(Keys.Space);Frame(.02f);
-  if(o.X!=x+6||o.Y!=y+2||o.Grau!=93)return 26;
-  StopScripts();if(o.Camada!=16||pick.X!=x)return 27;
+  if(o.X!=x+6||o.Y!=y+2||o.Rotation!=93)return 26;
+  StopScripts();if(o.Layer!=16||pick.X!=x)return 27;
   keys.Clear();run=null;return 0;
  }
 }

@@ -5,6 +5,10 @@
 /tests/
 /Projetos/
 /Distribuicao/
+/Distribution/
+/Examples/
+/Evidence/
+/Projects/
 *.ely
 *.exe
 *.dll

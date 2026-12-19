@@ -1,0 +1,80 @@
+# Astéria SDK • Windows C# games
+
+Read VERSION for the kit version. No engine source, editor or online feed is required. Use Windows x64, the .NET Framework 4.x compiler in Framework64 and PowerShell 7. Use C# 5 syntax. Game.csproj targets .NET Framework 4.0 for IDE integration. BuildGame.ps1 uses the installed compiler directly.
+
+## Create an independent project
+
+Extract the ZIP into a new directory and run these commands there.
+
+```powershell
+if (Test-Path ../MyGame) { throw 'Choose a new directory' }
+Copy-Item ./Template ../MyGame -Recurse
+Set-Location ../MyGame
+./BuildGame.ps1 -Test
+./BuildGame.ps1 -Play
+./BuildGame.ps1 -Export -Test
+```
+
+Edit src/Program.cs and add more .cs files under src. Each project carries its own lib/Asteria.Runtime.dll. Keep it beside bin/Game.exe in development. The standalone dist/Game.exe embeds the game assembly and runtime. Ship additional files opened from disk separately. Resolve paths from AppDomain.CurrentDomain.BaseDirectory. External assets are not bundled by this script.
+
+-Test runs your program with --test and expects exit code zero without opening a window. The runner stops a test after 60 seconds. Only run code you trust. The game has your local account permissions.
+
+## Orion Beacon
+
+Open Orion and run ./BuildGame.ps1 -Play. Use WASD or the arrow keys to fly through three gold signals. Escape closes the window. The example generates art in memory, checks triggers, updates the score and draws an overlay. The test path automatically flies the route and checks the rendered image and victory.
+
+## External API
+
+Import System, System.IO and Asteria. Project, Scene, Item, Asset and ControlAction are global types. Use [STAThread] on the entry point for windowed play. The example below requires Boat.png in the working directory and the Movement class from Template.
+
+```csharp
+var p = new Project();
+p.Scenes.Add(new Scene { Name = "Harbor", Width = 960, Height = 540 });
+p.Add("Boat.png", File.ReadAllBytes("Boat.png"), false);
+var boat = p.Place(0, 120, 270, 64, 40, 1, null);
+boat.CameraTarget = boat.Collidable = true;
+using (var game = new Game2D(p)) {
+    game.Attach("Boat", () => new Movement());
+    game.Run("My game");
+}
+```
+
+Project.Place takes the asset index, center X and Y, pixel width and height, layer and optional legacy role. The default Name comes from the image filename. Use Add(name, bytes, true) for PCM WAV audio. Item.Name, Width, Height, Layer and Rotation replace the former localized properties.
+
+| Member | Usage |
+|---|---|
+| new Game2D(project) | Supply at least one scene. Configure controls and assets before starting. The caller owns the project and its images. |
+| Attach(name, factory) | Before Start, register a factory returning a new Behaviour for each matching object. Names are case-sensitive. |
+| Start() | Copies scene objects, initializes physics and camera and calls components. Run and Step also start automatically. |
+| Run(title, width, height) | WinForms window at 60 simulation steps per second. Default size is 960 × 540. Esc closes it. |
+| SetKey(Keys.Right, true) | Feed key presses for tests. Pass false to release. Import System.Windows.Forms for Keys. |
+| Step(1f/60) | Advance without a window. Pass a positive duration up to 0.25 seconds. |
+| Draw(graphics, size) | Draw into a Graphics target. Overlay receives Graphics and Size after scene rendering. |
+| Find(name) | First active matching object or null. Edit runtime copies while playing. |
+| LoadScene(name) | Returns false for missing scenes. Switches at the next Step and resets score. |
+| Score, Result, Hud, Input, Camera | Inspect current state. Disable Hud.AutomaticVictory to control the ending. |
+| Muted, Logger, Dispose() | Suppress new sounds, redirect logs and release runtime resources. Use a using block. |
+
+## Components
+
+Override Start, Update(float dt), FixedUpdate(float step) and Stop. Use Self, Player, Move(dx,dy), Input.Axis("Left","Right") and Input.Pressed("Jump"). Enable Collidable on both items and IsTrigger on the sensor. OnTriggerEnter(Item other) reports entry. OnCollisionEnter(Contact2D contact) reports a solid impact.
+
+RegisterGoal and CompleteGoal manage progress. AddScore(1) awards a point separately. PlayAudio("Bell.wav") requests a project resource. DestroySelf queues removal. Emit and OnEvent send and receive messages. Spawn finds a prefab by simple name.
+
+Project.Load(file) reads .ely project data. External games do not compile embedded script text, bind inspector links automatically or apply inspector overrides. Register compiled classes with Attach. The editor's legacy role automation, debug controls and default HUD rendering are not automatic here. PauseEditor sends a log message. API-editor.md describes the editor scripting surface.
+
+## Update the dependency
+
+Extract a newer SDK in a separate directory. Close the game and run the following from the new kit.
+
+```powershell
+./Update.ps1 -Project ../MyGame
+Set-Location ../MyGame
+./BuildGame.ps1 -Test -Export
+```
+
+The updater replaces lib/Asteria.Runtime.dll and lib/VERSION and keeps one copy of the previous DLL as lib/Asteria.Runtime.dll.previous. To roll back, use the earlier kit. Your source and build tools remain unchanged. For a legacy localized project, read Migration.md and start with a fresh Template before copying your game code.
+
+## Handoff to another developer
+
+Extract AsteriaSDK.zip, read README.md and copy Template to a new game project. Use lib/Asteria.Runtime.dll without modifying engine code. Keep the --test path and run BuildGame.ps1 -Test -Export. Deliver the independent project, standalone executable and any required assets.

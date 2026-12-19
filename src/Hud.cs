@@ -68,7 +68,7 @@ partial class Studio{
    int w=Math.Min(460,width-36),x=(width-w)/2,y=(height-100)/2;
    Glass(g,new Rectangle(x,y,w,100),15);
    LabelGame(g,result,gameHeadline,new Rectangle(x+10,y+9,w-20,50),hud.Accent,hudFlags|TextFormatFlags.HorizontalCenter);
-   LabelGame(g,bundle==null?"Esc   Voltar ao editor":"F5   Recomeçar      ·      Esc   Sair",gameText,new Rectangle(x+8,y+56,w-16,32),Color.White,hudFlags|TextFormatFlags.HorizontalCenter);
+   LabelGame(g,bundle==null?"Esc   Return to editor":"F5   Restart      ·      Esc   Exit",gameText,new Rectangle(x+8,y+56,w-16,32),Color.White,hudFlags|TextFormatFlags.HorizontalCenter);
   }else if(hud.Remaining>0&&!string.IsNullOrWhiteSpace(hud.Hint)){
    int w=Math.Min(width-30,LabelWidth(g,hud.Hint)+30);
    int x=(width-w)/2;

@@ -13,7 +13,7 @@ public sealed class Layer2D {
  public bool Visible=true,Locked;
  public int Opacity=100,ParallaxX=100,ParallaxY=100;
  public override string ToString(){
-  return Number+"   "+Name+(Visible?"":"   (oculta)")+(Locked?"   [bloqueada]":"");
+  return Number+"   "+Name+(Visible?"":"   (hidden)")+(Locked?"   [locked]":"");
  }
  public Layer2D Copy(){return (Layer2D)MemberwiseClone();}
 }
@@ -51,7 +51,7 @@ public partial class Scene {
 }
 
 namespace Asteria {
- // O estado de câmera só pertence à execução atual. Não escreve nas configurações do editor.
+ // Camera simulation never modifies editor settings.
  public sealed class Camera2D {
   readonly int worldWidth,worldHeight;
   readonly float referenceWidth,referenceHeight;
@@ -82,7 +82,7 @@ namespace Asteria {
   public float Height{get{return referenceHeight/Zoom;}}
   public RectangleF Bounds{get{return new RectangleF(X-Width/2,Y-Height/2,Width,Height);}}
   static float Clamp(float x,float lo,float hi){
-   if(float.IsNaN(x)||float.IsInfinity(x))throw new ArgumentOutOfRangeException("x","Valor de câmera inválido.");
+   if(float.IsNaN(x)||float.IsInfinity(x))throw new ArgumentOutOfRangeException("x","Invalid camera value.");
    return Math.Max(lo,Math.Min(hi,x));
   }
   internal Camera2D(Scene scene,Item player,CameraSettings custom=null){
@@ -134,7 +134,7 @@ namespace Asteria {
  }
 }
 
-// Transformação reversível única para pintar, selecionar, mover alças e mapear o cursor.
+// Reversible transform shared by drawing, handles and pointer input.
 struct Projection {
  internal float K,Cx,Cy,HalfX,HalfY;
  internal RectangleF Clip;
@@ -154,10 +154,10 @@ public partial class Project {
    var camera=s.Camera;
    if(camera==null||camera.GuideOpacity<0||camera.GuideOpacity>100||camera.Width<0||camera.Width>8192||camera.Height<0||camera.Height>8192||
      camera.ZoomPercent<100||camera.ZoomPercent>1600||camera.LagMs<0||camera.LagMs>10000)
-    throw new InvalidDataException("Câmera inválida na cena "+s.Name);
+    throw new InvalidDataException("Invalid camera in scene "+s.Name);
    if(s.Layers.Any(l=>l==null||l.Opacity<0||l.Opacity>100||Math.Abs((long)l.ParallaxX)>400||Math.Abs((long)l.ParallaxY)>400)||
       s.Layers.Select(l=>l.Number).Distinct().Count()!=s.Layers.Count)
-    throw new InvalidDataException("Configuração de camadas inválida em "+s.Name);
+    throw new InvalidDataException("Invalid layer settings in "+s.Name);
   }
   ValidateMedia();
  }

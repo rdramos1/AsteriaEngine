@@ -5,7 +5,7 @@ using System.Linq;
 using System.Windows.Forms;
 
 namespace Asteria {
- // O projeto é do chamador. Nenhum texto C# de um .ely é compilado pelo SDK.
+ // The caller owns the project. The SDK never compiles .ely script text.
  public sealed partial class Game2D : IDisposable {
   readonly Project project;
   readonly PhysicsWorld world=new PhysicsWorld();
@@ -28,16 +28,16 @@ namespace Asteria {
   public string SceneName{get{return current==null?null:current.Name;}}
   public Action<string> Logger=Console.WriteLine;
   public Game2D(Project data){
-   if(data==null||data.Scenes.Count==0)throw new ArgumentException("Crie pelo menos uma cena.");
+   if(data==null||data.Scenes.Count==0)throw new ArgumentException("Create at least one scene.");
    project=data;Input=new InputFrame();Input.Bind(project.Actions);
    world.run=items;world.removed=removed;world.live=scripts;mixer.Levels=project.Mixer.Copy();
   }
   public void Attach(string objectName,Func<Behaviour> factory){
-   if(current!=null||disposed||factory==null)throw new InvalidOperationException("Registre fábricas válidas antes de iniciar.");
+   if(current!=null||disposed||factory==null)throw new InvalidOperationException("Register valid factories before starting.");
    if(!factories.ContainsKey(objectName))factories.Add(objectName,new List<Func<Behaviour>>());
    factories[objectName].Add(factory);
   }
-  public Item Find(string name){return items.FirstOrDefault(o=>o.Nome==name&&!removed.Contains(o));}
+  public Item Find(string name){return items.FirstOrDefault(o=>o.Name==name&&!removed.Contains(o));}
   public void SetKey(Keys key,bool down){
    if(down){if(keys.Add(key))Input.NewPress(key);}else keys.Remove(key);
   }
@@ -59,10 +59,10 @@ namespace Asteria {
   }
   void Bind(Item obj){
    if(!String.IsNullOrEmpty(obj.DefaultClip))obj.PlayAnimation(obj.DefaultClip);
-   List<Func<Behaviour>> group;if(!factories.TryGetValue(obj.Nome,out group))return;
+   List<Func<Behaviour>> group;if(!factories.TryGetValue(obj.Name,out group))return;
    foreach(var factory in group){
     var b=factory();
-    if(b==null||b.Self!=null)throw new InvalidOperationException("A fábrica deve criar uma nova instância.");
+    if(b==null||b.Self!=null)throw new InvalidOperationException("The factory must create a new instance.");
     b.Self=obj;b.Input=Input;b.Camera=Camera;b.Hud=Hud;b.Player=items.FirstOrDefault(o=>o.IsPlayer);
     b.SceneWidth=current.Width;b.SceneHeight=current.Height;b.SceneName=current.Name;
     b.Key=Input.Key;b.Find=Find;b.Request=LoadScene;b.create=Spawn;b.remove=o=>removed.Add(o);
@@ -85,7 +85,7 @@ namespace Asteria {
    world.PhysicsBind();foreach(var b in scripts)b.Start();
   }
   public void Start(){
-   if(disposed||current!=null)throw new InvalidOperationException("Jogo já iniciado ou encerrado.");
+   if(disposed||current!=null)throw new InvalidOperationException("Game already started or disposed.");
    Enter(next??project.Scenes[project.LaunchIndex]);
   }
   void Changes(){
@@ -100,7 +100,7 @@ namespace Asteria {
    world.PhysicsBind();for(int i=first;i<scripts.Count;i++)scripts[i].Start();
   }
   public void Step(float seconds){
-   if(disposed||stepping)throw new InvalidOperationException("Simulação indisponível.");
+   if(disposed||stepping)throw new InvalidOperationException("Simulation unavailable.");
    if(!(seconds>0&&seconds<=.25f))throw new ArgumentOutOfRangeException("seconds");
    stepping=true;
    try{
@@ -113,7 +113,7 @@ namespace Asteria {
      foreach(var b in scripts)if(b.Self==o&&!removed.Contains(o))b.OnAnimationEnd(o.Playing.Name);
     int count=0;
     while(messages.Count>0){
-     if(++count>1024)throw new InvalidOperationException("Ciclo de eventos em "+SceneName);
+     if(++count>1024)throw new InvalidOperationException("Event loop in "+SceneName);
      var e=messages.Dequeue();foreach(var b in scripts)if(!removed.Contains(b.Self))b.OnEvent(e);
     }
     Changes();Camera.Tick(seconds);

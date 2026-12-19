@@ -9,8 +9,8 @@ using System.IO;
 namespace Asteria {
  public sealed class Hud2D {
   public bool ShowScore=true,ShowGoals=true,AutomaticVictory=true;
-  public string ScoreLabel="Pontos",GoalLabel="Coletas";
-  public string WinText="Você venceu!";
+  public string ScoreLabel="Score",GoalLabel="Pickups";
+  public string WinText="You win!";
   public Color Accent=Color.FromArgb(255,211,113);
   public string Caption{get;set;}
   public string Hint{get;private set;}
