@@ -39,7 +39,7 @@ public class Prefab {
   return result;
  }
  internal void Update(Item source){
-  Blueprint=source.NewInstance();
+  Blueprint=source.NewInstance();Blueprint.SetParent(null);
   Blueprint.PrefabId="";
  }
 }
@@ -181,6 +181,7 @@ public partial class Project {
    CheckItem(prefab.Blueprint);
   }
   foreach(var s in Scenes){
+   Item.BindHierarchy(s.Items);
    var keys=new HashSet<string>();
    foreach(var o in s.Items){
     if(String.IsNullOrEmpty(o.Id)||!keys.Add(o.Id))throw new InvalidDataException("Duplicate object IDs in "+s.Name);

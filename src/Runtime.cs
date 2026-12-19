@@ -82,7 +82,7 @@ partial class Studio {
  void Frame(float dt){
   SampleControls(dt);
   foreach(var b in live){
-   if(!run.Contains(b.Self))continue;
+   if(!b.Self.ActiveInHierarchy||!run.Contains(b.Self))continue;
    try{b.Update(dt);}catch(Exception e){throw new Exception(b.Self.Name+" / "+b.GetType().Name+".Update — "+e.Message);}
   }
  }

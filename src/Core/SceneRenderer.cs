@@ -119,6 +119,7 @@ internal sealed class SceneRenderer:IDisposable {
   var maps=current.Maps.Count<2?current.Maps:current.Maps.OrderBy(m=>m.Number).ToList();
   int index=0;Layer2D layer=null;int number=0;bool first=true;
   foreach(var o in OrderForDisplay(run??current.Items)){
+   if(run!=null&&!o.ActiveInHierarchy)continue;
    if(first||number!=o.Layer){
     first=false;number=o.Layer;
     while(index<maps.Count&&maps[index].Number<=number)RenderMap(g,maps[index++],projection);

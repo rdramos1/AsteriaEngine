@@ -8,7 +8,7 @@ using System.Windows.Forms;
 partial class Studio {
  readonly HashSet<Item> goals=new HashSet<Item>(),removed=new HashSet<Item>();
  void ConnectGame(Asteria.Behaviour b,Item item){
-  b.Hud=hud;b.Player=player;
+  b.entities=()=>run;b.Hud=hud;b.Player=player;
   b.RegisterGoal=()=>{if(goals.Add(item))total++;};
   b.CompleteGoal=()=>{if(goals.Remove(item))completed++;};
   b.AddScore=points=>score+=points;
@@ -73,6 +73,7 @@ partial class Studio {
    var play=Put(d,new CheckBox{Text=Ui.T("Play audio on start"),Checked=pick.PlayAtStart||pick.Legacy("Scenery")||pick.Legacy("Player")},14,92,340,32);
    var legacy=Put(d,new CheckBox{Text=Ui.T("Keep legacy behavior"),Enabled=!string.IsNullOrEmpty(pick.LegacyRole),Checked=!pick.ComponentsOnly&&!string.IsNullOrEmpty(pick.LegacyRole)},14,132,340,32);
    Put(d,new Label{Text=Ui.T("Attach scripts in the inspector. Configure collisions and animation separately.")},14,183,338,75).ForeColor=dim;
+   Btn(d,Ui.T("Hierarchy and groups"),14,237,326,EditHierarchy);
    Btn(d,Ui.T("Rigid body…"),14,280,165,EditBody);
    Btn(d,Ui.T("Apply"),206,280,148,()=>{
     pick.CameraTarget=camera.Checked;pick.KeyboardControl=control.Checked;pick.PlayAtStart=play.Checked;pick.ComponentsOnly=!legacy.Checked;

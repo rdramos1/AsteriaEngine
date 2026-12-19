@@ -38,6 +38,7 @@ internal sealed class PhysicsWorld {
  internal void BeforeMotion(){
   actors.Clear();int index=0;
   foreach(var item in run){
+   if(!item.ActiveInHierarchy)continue;
    SimBody b;
    if(!physics.TryGetValue(item,out b)){
     b=new SimBody{Item=item,X=item.X,Y=item.Y};physics.Add(item,b);
@@ -52,7 +53,7 @@ internal sealed class PhysicsWorld {
  void AdvanceVelocity(float dt){
   fixedTime+=Math.Min(.1,Math.Max(0,dt));
   while(fixedTime+1e-10>=fixedDelta){
-   foreach(var b in live)if(physics.ContainsKey(b.Self)&&!removed.Contains(b.Self))b.FixedUpdate((float)fixedDelta);
+   foreach(var b in live)if(b.Self.ActiveInHierarchy&&physics.ContainsKey(b.Self)&&!removed.Contains(b.Self))b.FixedUpdate((float)fixedDelta);
    foreach(var a in actors){
     var body=a.Item.Body;
     if(body.Mode==Asteria.BodyMode.Manual)continue;

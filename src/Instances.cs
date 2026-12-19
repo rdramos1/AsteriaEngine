@@ -25,7 +25,7 @@ partial class Studio {
   return item;
  }
  void QueueRemove(Item target){
-  if(!ending&&run!=null&&(run.Contains(target)||pendingObjects.Contains(target)))removed.Add(target);
+  if(!ending&&run!=null&&(run.Contains(target)||pendingObjects.Contains(target))){foreach(var child in run.Where(o=>o.Parent==target))child.SetParent(null);removed.Add(target);}
  }
  void AcceptObjects(){
   if(pendingObjects.Count==0)return;

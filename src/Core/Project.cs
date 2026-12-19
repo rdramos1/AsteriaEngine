@@ -45,16 +45,15 @@ public partial class Item {
  public List<Link> Components=new List<Link>();
  [Browsable(false)]public string Script{get;set;}
  [XmlElement("Nome")]public string Name{get;set;}
- public int X{get;set;}
- public int Y{get;set;}
+
  [XmlElement("Largura")]public int Width{get;set;}
  [XmlElement("Altura")]public int Height{get;set;}
  [XmlElement("Camada")]public int Layer{get;set;}
- [DisplayName("Rotation (°)")][XmlElement("Grau")]public int Rotation{get;set;}
+ [DisplayName("Rotation (°)")][XmlElement("Grau")]public int Rotation{get{return lr+(Parent==null?0:Parent.Rotation);}set{lr=value-(Parent==null?0:Parent.Rotation);}}
  [Browsable(false)][XmlElement("Papel")]public string LegacyRole{get;set;}
  [Browsable(false)]public int Art,Sound=-1;
  public override string ToString(){return Layer+"    "+Name;}
- public Item Copy(){var o=(Item)MemberwiseClone();o.Body=Body.Copy();o.Clips=Clips.Select(c=>c.Copy()).ToList();o.StopAnimation();o.Components=Components.Select(c=>c.Copy()).ToList();return o;}
+ public Item Copy(){var o=(Item)MemberwiseClone();DetachCopy(o);o.Body=Body.Copy();o.Clips=Clips.Select(c=>c.Copy()).ToList();o.StopAnimation();o.Components=Components.Select(c=>c.Copy()).ToList();return o;}
 }
 public partial class Scene {
  public int Width=960,Height=540;

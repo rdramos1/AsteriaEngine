@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.7
+
+Parent transforms, entity activation, tags and groups.
+
 ## 0.1.6
 
 Editable folder projects with ID-based resource links, external refresh, guarded saves and GZip player data.

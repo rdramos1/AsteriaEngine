@@ -165,6 +165,7 @@ partial class Studio:Form {
   RefreshScene(scene.Items.LastOrDefault());
  }
  void RefreshScene(Item item){
+  Item.BindHierarchy(scene.Items);
   Dimensions();busy=true;count.Text=scene.Items.Count.ToString();objects.Items.Clear();
   foreach(var o in scene.Items.OrderBy(v=>v.Layer).Reverse())objects.Items.Add(o);
   busy=false;SelectItem(item);
@@ -234,7 +235,7 @@ partial class Studio:Form {
  void Duplicate(){
   if(pick==null)return;var o=pick.NewInstance();o.X=Math.Min(W,o.X+20);o.Y=Math.Min(H,o.Y+20);scene.Items.Add(o);RefreshScene(o);Changed();
  }
- void Remove(){if(pick!=null){scene.Items.Remove(pick);RefreshScene(null);Changed();}}
+ void Remove(){if(pick!=null){foreach(var child in scene.Items.Where(o=>o.Parent==pick))child.SetParent(null);scene.Items.Remove(pick);RefreshScene(null);Changed();}}
  void StopAudio(){mixer.Stop();}
  void Play(int id){
   if(id<0||id>=p.Assets.Count||!p.Assets[id].Audio){Message(Ui.T("Select a WAV file."));return;}
@@ -362,7 +363,7 @@ partial class Studio:Form {
   }
   Evidence("Completed rendering at 1080×710, 1620×980 and 1366×768");
   CheckLanguage(dir);
-  CheckFolders(dir);
+  CheckFolders(dir);CheckHierarchy();
   var compiled=Build(p.Sources[0].Name,p.Sources[0].Text);
   Expect(compiled.GetField("Speed")!=null&&compiled.GetField("Turn")!=null,"Compile and inspect sailboat fields");
   pick.Components[0].Fields.Add(new Setting{Name="Speed",Value="321"});

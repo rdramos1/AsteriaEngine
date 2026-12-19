@@ -63,7 +63,7 @@ namespace Asteria {
    foreach(var factory in group){
     var b=factory();
     if(b==null||b.Self!=null)throw new InvalidOperationException("The factory must create a new instance.");
-    b.Self=obj;b.Input=Input;b.Camera=Camera;b.Hud=Hud;b.Player=items.FirstOrDefault(o=>o.IsPlayer);
+    b.entities=()=>items;b.Self=obj;b.Input=Input;b.Camera=Camera;b.Hud=Hud;b.Player=items.FirstOrDefault(o=>o.IsPlayer);
     b.SceneWidth=current.Width;b.SceneHeight=current.Height;b.SceneName=current.Name;
     b.Key=Input.Key;b.Find=Find;b.Request=LoadScene;b.create=Spawn;b.remove=o=>removed.Add(o);
     b.DestroySelf=()=>removed.Add(obj);b.Score=()=>Score;b.AddScore=n=>Score+=n;
@@ -79,7 +79,7 @@ namespace Asteria {
    foreach(var b in scripts)b.Stop();
    scripts.Clear();items.Clear();removed.Clear();pending.Clear();goals.Clear();messages.Clear();mixer.Stop();
    current=world.current=scene;next=null;Score=complete=0;Result=null;Hud=new Hud2D();
-   items.AddRange(scene.Items.Select(o=>o.Copy()));
+   items.AddRange(scene.Items.Select(o=>o.Copy()));Item.BindHierarchy(items);
    Camera=new Camera2D(scene,scene.Camera.Resolve(items));Camera.Snap();world.PhysicsReset();
    foreach(var o in items)Bind(o);
    world.PhysicsBind();foreach(var b in scripts)b.Start();
@@ -90,6 +90,7 @@ namespace Asteria {
   }
   void Changes(){
    if(pending.Count==0&&removed.Count==0)return;
+   foreach(var o in items)if(o.Parent!=null&&removed.Contains(o.Parent))o.SetParent(null);
    foreach(var b in scripts)if(removed.Contains(b.Self))b.Stop();
    scripts.RemoveAll(b=>removed.Contains(b.Self));items.RemoveAll(removed.Contains);
    foreach(var o in removed)world.physics.Remove(o);
@@ -107,7 +108,7 @@ namespace Asteria {
     if(current==null)Start();else if(next!=null)Enter(next);
     if(Result!=null)return;
     Input.Capture(keys,seconds);Hud.Tick(seconds);world.BeforeMotion();
-    foreach(var b in scripts)if(!removed.Contains(b.Self))b.Update(seconds);
+    foreach(var b in scripts)if(b.Self.ActiveInHierarchy&&!removed.Contains(b.Self))b.Update(seconds);
     world.ResolveMotion(seconds);
     foreach(var o in items)if(o.AdvanceAnimation(seconds))
      foreach(var b in scripts)if(b.Self==o&&!removed.Contains(o))b.OnAnimationEnd(o.Playing.Name);

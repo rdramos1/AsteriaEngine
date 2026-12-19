@@ -106,7 +106,7 @@ partial class Studio {
  }
  void EnterScene(Scene target){
   running=target;pending=null;hud=new Asteria.Hud2D();
-  run=target.Items.Select(o=>o.Copy()).ToList();
+  run=target.Items.Select(o=>o.Copy()).ToList();Item.BindHierarchy(run);
   player=run.FirstOrDefault(o=>o.IsPlayer);
   goals.Clear();removed.Clear();score=completed=0;total=run.Count(o=>o.Legacy("Pickup"));result="";
   gameCamera=new Asteria.Camera2D(target,target.Camera.Resolve(run));

@@ -80,5 +80,11 @@ Choose **Window → Language → Português (Brasil)**. To switch back choose **
 
 Use File → Save as folder and choose an empty directory. A small .ely manifest opens the folder. Legacy single-file projects remain readable. See [Folder projects](./Folders.md) for conversion, API and conflict handling.
 
+## Entities
+
+Select a sprite, then Scene → Hierarchy and groups or Inspector → Components. Set the parent, local X/Y and angle, tag, comma-separated groups and Enabled. The inspector shows world coordinates. Use Item.SetParent(parent), SetWorld(x,y), LocalX, LocalY, LocalRotation and ActiveInHierarchy. Parenting inherits translation and rotation with integer rounding. Size is independent. Removing a parent detaches children. Prefer physics bodies on roots. Disabled branches skip drawing, movement updates and physics. Start/Stop still own the scene lifetime.
+
+Attach and remove C# components in the inspector. Space toggles a selected link. From Behaviour use WithTag("enemy"), InGroup("team"), Spawn("Bullet",x,y), Destroy(target).
+
 
 
