@@ -105,6 +105,7 @@ partial class Studio {
   return pending!=null;
  }
  void EnterScene(Scene target){
+  if(gameCanvas!=null)gameCanvas.Dispose();gameCanvas=target.Canvas.Copy();
   running=target;pending=null;hud=new Asteria.Hud2D();
   run=target.Items.Select(o=>o.Copy()).ToList();Item.BindHierarchy(run);
   player=run.FirstOrDefault(o=>o.IsPlayer);

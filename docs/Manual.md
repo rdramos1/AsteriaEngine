@@ -86,5 +86,16 @@ Select a sprite, then Scene → Hierarchy and groups or Inspector → Components
 
 Attach and remove C# components in the inspector. Space toggles a selected link. From Behaviour use WithTag("enemy"), InGroup("team"), Spawn("Bullet",x,y), Destroy(target).
 
+## Game canvas
+
+Game → Game canvas previews the current scene. Add a widget and choose Kind (Button, Text, Image, Bar, Panel). Anchor sets alignment. X and Y are offsets at 960×540, automatically scaled. ImageId accepts a sprite ID or name. Tint is an HTML color. Clear Text for an empty bar. Value ranges from 0 to 1. A blank Menu is always visible. OpenMenu switches on click. One trusted regular TrueType font can be embedded per scene. Respect font licensing.
+
+```cs
+game.Canvas.Widgets.Add(new Asteria.Widget { Name="Pause", Text="Pause", Anchor=Asteria.Anchor2D.TopRight, OpenMenu="pause" });
+game.Canvas.Click += w => Console.WriteLine(w.Name);
+```
+
+Use after Game2D.Start or access Canvas from Behaviour.Start. Enter and Leave report hover. A custom host forwards Pointer(point,size,down) on press/release and Hover(point,size) on movement. Built-in windows do this automatically. Property names in the grid match the English API.
+
 
 

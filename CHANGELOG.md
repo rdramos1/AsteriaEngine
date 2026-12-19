@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.8
+
+Game canvas, anchors, menus, pointer events and TrueType embedding.
+
 ## 0.1.7
 
 Parent transforms, entity activation, tags and groups.

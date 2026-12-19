@@ -125,6 +125,11 @@ public sealed class FolderProject {
   if(!writing)References(doc,ids,false,output,input);
  }
  static void References(XmlDocument doc,List<string> ids,bool writing,Dictionary<string,byte[]> output,FolderProject input){
+  foreach(XmlElement font in doc.SelectNodes("/Project/Scenes/Scene/Canvas/FontData")){
+   string key="Assets/Fonts/"+Key(Value(font.ParentNode.ParentNode,"SceneId"))+".ttf";
+   if(writing){output.Add(key,Convert.FromBase64String(font.InnerText));font.InnerText="";font.SetAttribute("file",key);}
+   else{font.RemoveAll();font.InnerText=Convert.ToBase64String(input.Read(key));}
+  }
   foreach(XmlElement node in doc.SelectNodes("/Project/Scenes/Scene/Items/Item|/Project/Prefabs/Prefab/Blueprint")){
    foreach(var field in new[]{"Art","Sound"}){
     var value=Value(node,field);

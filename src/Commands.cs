@@ -65,6 +65,7 @@ partial class Studio {
   Command(content,Ui.T("Open or insert"),Insert);
   Command(game,Ui.T("Apply demo scripts…"),ApplyExample);
   Command(game,Ui.T("Update early preview crystal…"),UpdateCrystal,"",()=>p.Sources.Any(LegacyCrystal));
+  Command(game,Ui.T("Game canvas"),EditCanvas,"",()=>run==null);
   Command(game,Ui.T("Input actions…"),ActionDialog);
   Command(game,Ui.T("Audio mixer…"),MixDialog);
   Command(game,Ui.T("Play scene"),Toggle,"F5");

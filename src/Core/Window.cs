@@ -27,6 +27,7 @@ namespace Asteria {
     if(renderer.mediaById==null)renderer.mediaById=project.Assets.Where(a=>!a.Audio).ToDictionary(a=>a.ResourceId);
     renderer.drawnCount=renderer.culledCount=0;renderer.RenderLayers(g,projection);
    }finally{g.Restore(saved);}
+   Canvas.Draw(g,size,project);
    if(Overlay!=null)Overlay(g,size);
   }
   sealed class Surface:Form{
@@ -44,6 +45,9 @@ namespace Asteria {
     f.KeyUp+=(s,e)=>SetKey(e.KeyCode,false);
     f.MouseDown+=(s,e)=>SetKey((Keys)(e.Button==MouseButtons.Left?Keys.LButton:e.Button==MouseButtons.Right?Keys.RButton:Keys.MButton),true);
     f.MouseUp+=(s,e)=>SetKey(e.Button==MouseButtons.Left?Keys.LButton:e.Button==MouseButtons.Right?Keys.RButton:Keys.MButton,false);
+    f.MouseMove+=(s,e)=>Canvas.Hover(e.Location,f.ClientSize);
+    f.MouseDown+=(s,e)=>{if(e.Button==MouseButtons.Left)Canvas.Pointer(e.Location,f.ClientSize,true);};
+    f.MouseUp+=(s,e)=>{if(e.Button==MouseButtons.Left)Canvas.Pointer(e.Location,f.ClientSize,false);};
     f.MouseWheel+=(s,e)=>Input.PendingWheel+=e.Delta/120f;
     f.Deactivate+=(s,e)=>{keys.Clear();Input.Reset();};
     f.Shown+=(s,e)=>{watch.Start();timer.Start();};
