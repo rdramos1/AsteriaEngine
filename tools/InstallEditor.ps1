@@ -1,16 +1,28 @@
 # Current-user deployment. Does not modify machine settings or Windows UserChoice.
 param([string]$Source=(Join-Path $PSScriptRoot '..\Distribution\Editor'))
 $ErrorActionPreference='Stop'
-$dir=Join-Path $env:LOCALAPPDATA 'Programs\Asteria'
-$exe=Join-Path $dir 'Asteria.exe'
-$dll=Join-Path $dir 'Asteria.Runtime.dll'
+$homeDir=Join-Path $env:LOCALAPPDATA 'Programs\Asteria'
+$locations=@($homeDir,(Join-Path $homeDir 'Current'))
 $start=Join-Path ([Environment]::GetFolderPath('Programs')) 'Astéria Engine.lnk'
 $editor=Get-Item -LiteralPath (Join-Path $Source 'AsteriaEngine.exe')
 $runtime=Get-Item -LiteralPath (Join-Path $Source 'Asteria.Runtime.dll')
 if($editor.VersionInfo.ProductVersion -ne $runtime.VersionInfo.ProductVersion){throw 'Mismatched runtime'}
-if(Get-Process -Name Asteria -ErrorAction SilentlyContinue|Where-Object Path -eq $exe){throw 'Save your work and close the installed editor before updating.'}
 $wsh=New-Object -ComObject WScript.Shell
-if((Test-Path $start) -and $wsh.CreateShortcut($start).TargetPath -ne $exe){throw 'Start menu shortcut already belongs to another installation.'}
+$last=$homeDir
+if(Test-Path $start){
+ $prior=$wsh.CreateShortcut($start).TargetPath
+ $last=Split-Path $prior
+ if($locations -notcontains $last -or (Split-Path $prior -Leaf) -ne 'Asteria.exe'){throw 'Start menu shortcut already belongs to another installation.'}
+}
+# Never replace an assembly used by a live editor. Reuse either of two slots.
+$running=@(Get-Process -Name Asteria -ErrorAction SilentlyContinue | ForEach-Object Path)
+$dir=$last
+if($running -contains (Join-Path $dir 'Asteria.exe')){
+ $dir=$locations|Where-Object {$_ -ne $last}|Select-Object -First 1
+}
+$exe=Join-Path $dir 'Asteria.exe'
+$dll=Join-Path $dir 'Asteria.Runtime.dll'
+if($running -contains $exe){throw 'Both editor slots are active. Save and close one before updating.'}
 if((Test-Path $exe) -and [Reflection.AssemblyName]::GetAssemblyName($exe).Name -ne 'AsteriaEngine'){throw 'Unrelated executable at destination.'}
 if((Test-Path $dll) -and [Reflection.AssemblyName]::GetAssemblyName($dll).Name -ne 'Asteria.Runtime'){throw 'Unrelated runtime at destination.'}
 $null=New-Item -ItemType Directory -Force -Path $dir
@@ -32,13 +44,23 @@ try{
  $raw=$key.GetValue('Path','',[Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames)
  $kind=if($key.GetValueNames() -contains 'Path'){$key.GetValueKind('Path')}else{[Microsoft.Win32.RegistryValueKind]::ExpandString}
  $paths=@($raw.Split(';')|ForEach-Object {[Environment]::ExpandEnvironmentVariables($_.Trim().Trim('"')).TrimEnd('\')})
- if($paths -notcontains $dir){
-  $next=if($raw -eq '' -or $raw.EndsWith(';')){$raw+$dir}else{$raw+';'+$dir}
+ $entries=[Collections.Generic.List[string]]::new()
+ $placed=$false
+ for($i=0;$i -lt $paths.Count;$i++){
+  if(!$placed -and $locations -contains $paths[$i]){
+   $entries.Add($dir)
+   $placed=$true
+  }
+  if($paths[$i] -ne $dir){$entries.Add($raw.Split(';')[$i])}
+ }
+ if(!$placed){$entries.Add($dir)}
+ $next=if(!$raw){$dir}else{$entries -join ';'}
+ if($next -cne $raw){
   $key.SetValue('Path',$next,$kind)
   if($key.GetValue('Path','',[Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames) -cne $next){throw 'PATH verification failed'}
  }
 }finally{$key.Dispose()}
-if($env:Path.Split(';') -notcontains $dir){$env:Path+=';'+$dir}
+$env:Path=$dir+';'+$env:Path
 function Set-AsteriaRegistration([string]$SubKey,[string]$Name,[string]$Value){
  $k=[Microsoft.Win32.Registry]::CurrentUser.CreateSubKey($SubKey)
  try{$k.SetValue($Name,$Value,[Microsoft.Win32.RegistryValueKind]::String)}finally{$k.Dispose()}

@@ -111,6 +111,14 @@ Self.Animator.Set("speed", 3f);
 
 Use Signal in Start and set parameters in Update. Scripts receive runtime copies. Clip playback and state duration are independent.
 
+## Library selection and folders
+
+Ctrl-click toggles an asset. Shift-click extends a range from the anchor in the current tree or thumbnail order. Ctrl+Shift-click adds a range. Ctrl+A in the tree selects files under expanded folders, including rows outside the viewport. In the thumbnails it selects the current folder or filtered results. Text fields keep their own shortcuts. Folders are destinations, not members of a file selection.
+
+Drag a selected image, WAV, script or prefab onto a folder. Hold near the top or bottom edge to scroll continuously. Pause over a collapsed folder away from the edge to expand it. The highlighted arrow identifies the drop target. Alternatively use the context menu → Move to folder or Ctrl+Shift+M. The up arrow, Backspace and Alt+Up navigate to the parent. Clicking the path also goes up.
+
+Moving a batch updates virtual library paths as one history entry. Existing IDs and script links remain intact. A duplicate name cancels the whole move. Ctrl+Z and Ctrl+Y undo and redo the batch. Save with Ctrl+S. Physical files stay in the ID directories under Assets. Scene placement via dragging accepts one resource at a time.
+
 ## Brush dock
 
 Click a thumbnail in Brushes to select and start painting. The small icon identifies free, grid or area mode. The opposite corner shows a symbol or variant count. Right-click the card or choose Edit to change brush properties. Double-click to inspect a variant. Click the large + to choose an image or prefab, name, badge, mode and layer. The smaller + beside the variant selector adds another image. Use the Brush and Variant buttons to switch settings.

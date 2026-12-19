@@ -8,7 +8,7 @@ using System.Reflection;
 using System.Text.RegularExpressions;
 
 partial class Studio {
- readonly TreeView tree=new TreeView();
+ readonly AssetTree tree=new AssetTree();
  readonly ComboBox options=new GraphiteCombo();
  readonly ListBox attached=new ListBox();
  readonly Panel shelf=new Panel();
@@ -28,21 +28,16 @@ partial class Studio {
   objects.DoubleClick+=(s,e)=>{if(objects.SelectedItem is Asteria.Widget||objects.SelectedItem is Asteria.Canvas2D)Safe(EditCanvas);else Safe(ProgramObject);};
   Btn(left,Ui.T("Duplicate"),10,210,102,Duplicate);Btn(left,Ui.T("Delete"),118,210,102,Remove);
   Put(left,shelf,0,250,250,390);
-  Title(shelf,Ui.T("Project"),12,0,108).ForeColor=mint;
+  Title(shelf,Ui.T("Project"),12,0,76).ForeColor=mint;
+  var up=Btn(shelf,"↑",88,0,35,ParentFolder);hints.SetToolTip(up,Ui.T("Parent folder"));
   Btn(shelf,Ui.T("Import"),120,0,100,Import);
   Btn(shelf,Ui.T("+ Folder"),10,38,95,()=>NewFolder());
   Btn(shelf,Ui.T("+ C# script"),110,38,110,()=>CreateCode(false),true);
   Put(shelf,tree,10,78,210,192);tree.BackColor=ink;tree.BorderStyle=BorderStyle.None;tree.HideSelection=false;tree.ItemHeight=24;tree.ShowLines=false;tree.Indent=15;
-  tree.AfterSelect+=(s,e)=>{selection.Text=Ui.T("Assets")+(Folder()==""?"":"  /  "+Folder())+(Resource() is string?"":"   ›   "+Resource());FilterCards();cards.Invalidate(true);if(Resource() is Source&&options.Items.Contains(Resource()))options.SelectedItem=Resource();
+  tree.AfterSelect+=(s,e)=>{NavigationChanged();if(Resource() is Source&&options.Items.Contains(Resource()))options.SelectedItem=Resource();
    var a=Resource() as Asset;preview.Image=a==null?null:a.Image;context.Text=a!=null?a.Name:Resource() is Source?"C#   /   "+Resource():Ui.T("Drag files between folders");};
   tree.NodeMouseDoubleClick+=(s,e)=>{tree.SelectedNode=e.Node;Safe(Insert);};
-  tree.AllowDrop=true;
-  tree.ItemDrag+=(s,e)=>{var n=(TreeNode)e.Item;if(!(n.Tag is string))tree.DoDragDrop(n,DragDropEffects.Move|DragDropEffects.Copy);};
-  tree.DragOver+=(s,e)=>{var n=tree.GetNodeAt(tree.PointToClient(new Point(e.X,e.Y)));e.Effect=n!=null&&n.Tag is string&&e.Data.GetDataPresent(typeof(TreeNode))?DragDropEffects.Move:DragDropEffects.None;};
-  tree.DragDrop+=(s,e)=>{
-   var dest=tree.GetNodeAt(tree.PointToClient(new Point(e.X,e.Y)));var node=e.Data.GetData(typeof(TreeNode)) as TreeNode;
-   if(dest!=null&&dest.Tag is string&&node!=null&&node.TreeView==tree)Safe(()=>MoveFile(node.Tag,(string)dest.Tag));
-  };
+  StartBrowser();
   preview.Visible=false;preview.SizeMode=PictureBoxSizeMode.Zoom;preview.BackColor=ink;
   context.Visible=false;context.TextAlign=ContentAlignment.MiddleLeft;context.AutoEllipsis=true;
   Btn(shelf,Ui.T("Open / insert"),10,320,109,Insert);Btn(shelf,Ui.T("Stop audio"),125,320,95,StopAudio);
@@ -71,7 +66,7 @@ partial class Studio {
   if(current is string&&dirs.ContainsKey((string)current))sel=dirs[(string)current];
   tree.ExpandAll();
   if(current is string&&(string)current=="")foreach(var entry in dirs)if(entry.Key!=""&&!p.Sources.Any(s=>s.Folder==entry.Key))entry.Value.Collapse();
-  tree.SelectedNode=sel;tree.EndUpdate();sel.EnsureVisible();Populate();
+  tree.SelectedNode=sel;tree.EndUpdate();sel.EnsureVisible();NavigationChanged();Populate();
   options.Items.Clear();foreach(var source in p.Sources)options.Items.Add(source);
   if(options.Items.Count>0)options.SelectedIndex=Math.Max(0,options.Items.IndexOf(current as Source??p.Sources[0]));
  }

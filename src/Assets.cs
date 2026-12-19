@@ -115,30 +115,18 @@ partial class Studio {
   var node=Nodes(root).FirstOrDefault(n=>n.Tag==obj);
   if(node!=null){tree.SelectedNode=node;node.EnsureVisible();}
  }
- void CardDrag(Control card,object obj){
-  card.MouseDown+=(s,e)=>{
-   if(e.Button==MouseButtons.Right){SelectResource(obj);card.ContextMenuStrip=tree.ContextMenuStrip;return;}
-   if(e.Button==MouseButtons.Left){dragFile=obj;dragStart=e.Location;}
-  };
-  card.MouseMove+=(s,e)=>{
-   if(dragFile!=obj||e.Button!=MouseButtons.Left)return;
-   if(Math.Abs(e.X-dragStart.X)+Math.Abs(e.Y-dragStart.Y)<8)return;
-   dragFile=null;
-   var node=Nodes(root).FirstOrDefault(n=>n.Tag==obj);
-   if(node!=null)card.DoDragDrop(node,DragDropEffects.Copy|DragDropEffects.Move);
-  };
-  card.MouseUp+=(s,e)=>dragFile=null;
- }
  ContextMenuStrip ExtraMenu(){
   var menu=new ContextMenuStrip{ShowImageMargin=false,ForeColor=Color.WhiteSmoke,BackColor=panel,Renderer=new ToolStripProfessionalRenderer(new Palette())};
   menus.Add(menu);return menu;
  }
  void ContentActions(ContextMenuStrip content){
+  Command(content,Ui.T("Move to folder…"),MoveChooser,"Ctrl+Shift+M",()=>selectedFiles.Count>0);
+  Command(content,Ui.T("Parent folder"),ParentFolder,"Alt+↑",()=>browsePath!="");
   Command(content,Ui.T("Rename…"),RenameResource,"",HasResource);
   Command(content,Ui.T("Where is this used?"),ShowUses,"",HasResource);
   Command(content,Ui.T("Replace content…"),Reimport,"",()=>Resource() is Asset||Resource() is Source);
   Command(content,Ui.T("Export asset…"),SaveResource,"",()=>Resource() is Asset||Resource() is Source);
-  Command(content,Ui.T("Remove asset"),RemoveResource,"",HasResource);
+  Command(content,Ui.T("Remove asset"),RemoveResource,"",()=>HasResource()&&selectedFiles.Count<=1);
  }
  void PrefabActions(ContextMenuStrip list){
   Command(list,Ui.T("Create prefab from selection…"),NewPrefab,"",()=>pick!=null);
@@ -151,7 +139,7 @@ partial class Studio {
   content.Items.Add(new ToolStripSeparator());ContentActions(content);
   var local=ExtraMenu();tree.ContextMenuStrip=local;
   Command(local,Ui.T("Open / insert"),Insert);ContentActions(local);
-  tree.NodeMouseClick+=(s,e)=>{if(e.Button==MouseButtons.Right)tree.SelectedNode=e.Node;};
+  tree.NodeMouseClick+=(s,e)=>{if(e.Button==MouseButtons.Right&&e.Node.Tag is string)tree.SelectedNode=e.Node;};
   objects.ContextMenuStrip=ExtraMenu();
   objects.MouseDown+=(s,e)=>{if(e.Button==MouseButtons.Right){int index=objects.IndexFromPoint(e.Location);if(index>=0)objects.SelectedIndex=index;}};
   PrefabActions(objects.ContextMenuStrip);
@@ -160,9 +148,9 @@ partial class Studio {
   assetFilter.TextChanged+=(s,e)=>FilterCards();
   assetFilter.KeyDown+=(s,e)=>{if(e.KeyCode==Keys.Escape){assetFilter.Clear();e.SuppressKeyPress=true;}};
   view.AllowDrop=true;
-  view.DragOver+=(s,e)=>e.Effect=run==null&&bundle==null&&e.Data.GetDataPresent(typeof(TreeNode))?DragDropEffects.Copy:DragDropEffects.None;
+  view.DragOver+=(s,e)=>e.Effect=run==null&&bundle==null&&moving!=null&&moving.Length==1&&e.Data.GetDataPresent(typeof(TreeNode))?DragDropEffects.Copy:DragDropEffects.None;
   view.DragDrop+=(s,e)=>{
-   if(run!=null||bundle!=null)return;
+   if(run!=null||bundle!=null||moving==null||moving.Length!=1)return;
    var node=e.Data.GetData(typeof(TreeNode)) as TreeNode;
    if(node!=null&&node.TreeView==tree&&!(node.Tag is string))
     Safe(()=>InsertAt(node.Tag,Local(view.PointToClient(new Point(e.X,e.Y)))));
@@ -173,7 +161,7 @@ partial class Studio {
   cards.SuspendLayout();
   foreach(Control card in cards.Controls){
    var name=Project.DirOf(card.Tag)+"/"+Project.FileNameOf(card.Tag);
-   var folder=Folder();
+   var folder=browsePath;
    card.Visible=term==""?(folder==""||name.StartsWith(folder+"/",StringComparison.OrdinalIgnoreCase)):
     term.Split(new[]{' '},StringSplitOptions.RemoveEmptyEntries).All(word=>name.IndexOf(word,StringComparison.CurrentCultureIgnoreCase)>=0);
   }

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.15
+
+Preview. Multiple selection in the library, auto-scrolling folder drops, hover expansion, parent navigation, collision checks and single-step batch history.
+
 ## 0.1.14
 
 Preview. Brush gallery, compact creation and variant controls, circular paint and erase with exact placement markers.

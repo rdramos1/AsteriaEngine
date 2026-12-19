@@ -96,6 +96,7 @@ partial class Studio {
  }
  bool ContinuousEdit{get{return stroking;}}
  bool Shortcut(KeyEventArgs e){
+  if(AssetKeys(e))return true;
   if(bundle!=null||run!=null||e.Alt||assetFilter.Focused&&!e.Control)return false;
   if(HistoryShortcut(e))return true;
   Action a=null;

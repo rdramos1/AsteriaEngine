@@ -366,7 +366,7 @@ partial class Studio:Form {
   }
   Evidence("Completed rendering at 1080×710, 1620×980 and 1366×768");
   CheckLanguage(dir);
-  CheckFolders(dir);CheckHierarchy();CheckCanvas(dir);CheckAnimator();CheckExtensions(dir);CheckExplorer(dir);CheckBrushes(dir);VerifyArea(dir);CheckDense(dir);
+  CheckFolders(dir);CheckHierarchy();CheckCanvas(dir);CheckAnimator();CheckExtensions(dir);CheckExplorer(dir);CheckBrushes(dir);VerifyArea(dir);VerifyBrowser(dir);CheckDense(dir);
   var compiled=Build(p.Sources[0].Name,p.Sources[0].Text);
   Expect(compiled.GetField("Speed")!=null&&compiled.GetField("Turn")!=null,"Compile and inspect sailboat fields");
   pick.Components[0].Fields.Add(new Setting{Name="Speed",Value="321"});
@@ -430,11 +430,12 @@ partial class Studio:Form {
  [STAThread] static int Main(string[] args){
   Application.EnableVisualStyles();
   try{
-   testing=args.Length>0&&(args[0]=="--brush-lab"||args[0]=="--grove"||args[0]=="--gpu"||args[0]=="--test"||args[0]=="--measure"||args[0]=="--stability"||args[0]=="--filters"||args[0]=="--workshop"||args[0]=="--crossings"||args[0]=="--jumps");
+   testing=args.Length>0&&(args[0]=="--browser-test"||args[0]=="--brush-lab"||args[0]=="--grove"||args[0]=="--gpu"||args[0]=="--test"||args[0]=="--measure"||args[0]=="--stability"||args[0]=="--filters"||args[0]=="--workshop"||args[0]=="--crossings"||args[0]=="--jumps");
    if(testing)evidenceDir=Directory.CreateDirectory(Path.Combine(Environment.CurrentDirectory,Guid.NewGuid().ToString("N"))).FullName;
    if(!testing)Ui.Load(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Asteria","editor-language.txt"));
    using(var s=new Studio()){
     if(testing){
+     if(args[0]=="--browser-test")return s.BrowserProbe(evidenceDir);
      if(args[0]=="--brush-lab")return s.GroveSample(evidenceDir,true);
      if(args[0]=="--grove")return s.GroveSample(evidenceDir);
      if(args[0]=="--gpu")return s.CheckGpu(evidenceDir);

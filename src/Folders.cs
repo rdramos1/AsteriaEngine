@@ -10,7 +10,7 @@ partial class Studio {
  bool conflictShown;
  void InitFolders(){
   folderTimer.Tick+=(s,e)=>{
-   if(folder==null||run!=null||busy||drag||origin!=null||rotating||!Enabled||Application.OpenForms.Count>1||inputs.Any(i=>i.Focused))return;
+   if(folder==null||moving!=null||run!=null||busy||drag||origin!=null||rotating||!Enabled||Application.OpenForms.Count>1||inputs.Any(i=>i.Focused))return;
    try{RefreshExternal();}catch(Exception ex){if(!conflictShown)Message(Ui.T("External reload failed")+" • "+ex.GetBaseException().Message);conflictShown=true;}
   };
   if(!testing&&bundle==null)folderTimer.Start();

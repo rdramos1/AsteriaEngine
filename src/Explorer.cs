@@ -15,7 +15,7 @@ partial class Studio {
   Command(menu,Ui.T("Hierarchy and groups"),EditHierarchy,"",()=>pick!=null&&run==null);
   menus.Add(menu);
   selection.Cursor=Cursors.Hand;
-  selection.Click+=(s,e)=>{assetFilter.Clear();var n=tree.SelectedNode;if(n==null)return;if(!(n.Tag is string))n=n.Parent;tree.SelectedNode=n.Parent??root;};
+  selection.Click+=(s,e)=>ParentFolder();
   assetFilter.KeyDown+=(s,e)=>{if(e.KeyCode==Keys.Escape)assetFilter.Clear();};
  }
  void EditSprite(){

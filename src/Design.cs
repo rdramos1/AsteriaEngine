@@ -107,9 +107,9 @@ partial class Studio {
     }else using(var f=Face(16,true))TextRenderer.DrawText(g,"C#",f,new Rectangle(0,0,86,61),mint,TextFormatFlags.HorizontalCenter|TextFormatFlags.VerticalCenter);
     TextRenderer.DrawText(g,name,Font,new Rectangle(2,58,82,24),Color.WhiteSmoke,TextFormatFlags.HorizontalCenter|TextFormatFlags.VerticalCenter|TextFormatFlags.EndEllipsis|TextFormatFlags.NoPrefix);
     if(model!=null)TextRenderer.DrawText(g,"◆",Font,new Point(1,1),Color.Aquamarine);
-    if(Resource()==obj)using(var pen=new Pen(mint,2))g.DrawRectangle(pen,1,1,83,81);
+    if(selectedFiles.Contains(obj))using(var pen=new Pen(mint,2))g.DrawRectangle(pen,1,1,83,81);
    };
-   hints.SetToolTip(card,Project.DirOf(obj)+"/"+name);CardDrag(card,obj);card.Click+=(s,e)=>SelectResource(obj);
+   hints.SetToolTip(card,Project.DirOf(obj)+"/"+name);HookCard(card,obj);
    card.DoubleClick+=(s,e)=>Safe(Insert);cards.Controls.Add(card);
   }
   cards.ResumeLayout();FilterCards();
