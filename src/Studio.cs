@@ -142,7 +142,7 @@ partial class Studio:Form {
   bar.SetBounds(x,61,cw,46);focus.Left=cw-48;grid.Left=cw-137;
   scaleInfo.Visible=cw>655;scaleInfo.Left=cw-277;LayoutMaps();
   dock.Visible=!large;dock.SetBounds(x,h-183,cw,150);
-  brushDock.Width=cw-12;brushInspector.Location=new Point(cw-318,0);brushInspector.Height=Math.Min(430,h-298);brushSettings.Height=brushInspector.Height-266;
+  galleryTools.Width=cw-194;brushDock.Width=cw-12;brushInspector.Location=new Point(cw-318,0);brushInspector.Height=Math.Min(430,h-298);brushSettings.Height=brushInspector.Height-266;
   prev.Left=cw-83;next.Left=cw-43;cards.Width=cw-16;LayoutAssets();
   view.SetBounds(x,110,cw,h-110-(large?34:187));
   if(p!=null)Dimensions();
@@ -250,7 +250,7 @@ partial class Studio:Form {
   if(p==null)return;
   DrawWorld(g);
   if(run==null){
-   PreviewCamera(g);if(Painting){PaintOverlay(g);return;}
+   PreviewCamera(g);if(AreaMode){AreaOverlay(g);return;}if(Painting){PaintOverlay(g);return;}
    if(snap)using(var pen=new Pen(Color.FromArgb(50,255,255,255))){
     for(int i=0;i<W;i+=20)g.DrawLine(pen,i,0,i,H);
     for(int i=0;i<H;i+=20)g.DrawLine(pen,0,i,W,i);
@@ -366,7 +366,7 @@ partial class Studio:Form {
   }
   Evidence("Completed rendering at 1080×710, 1620×980 and 1366×768");
   CheckLanguage(dir);
-  CheckFolders(dir);CheckHierarchy();CheckCanvas(dir);CheckAnimator();CheckExtensions(dir);CheckExplorer(dir);CheckBrushes(dir);CheckDense(dir);
+  CheckFolders(dir);CheckHierarchy();CheckCanvas(dir);CheckAnimator();CheckExtensions(dir);CheckExplorer(dir);CheckBrushes(dir);VerifyArea(dir);CheckDense(dir);
   var compiled=Build(p.Sources[0].Name,p.Sources[0].Text);
   Expect(compiled.GetField("Speed")!=null&&compiled.GetField("Turn")!=null,"Compile and inspect sailboat fields");
   pick.Components[0].Fields.Add(new Setting{Name="Speed",Value="321"});

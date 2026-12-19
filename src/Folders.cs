@@ -20,7 +20,7 @@ partial class Studio {
   string full=Path.GetFullPath(file);
   if(!String.Equals(Path.GetExtension(full),".ely",StringComparison.OrdinalIgnoreCase))throw new InvalidDataException("Expected an .ely project.");
   OpenDocument(full);
-  if(p.SceneBrushes.Count>0){ShowBrushes(true);Message(Ui.T("Choose a brush, then Paint. Right-click erases. Esc stops."));}
+  if(p.SceneBrushes.Count>0){ShowBrushes(true);Message(Ui.T("Click a brush to paint. Right-click erases. Esc stops."));}
  }
  void OpenDocument(string file){
   Project next;FolderProject storage=null;

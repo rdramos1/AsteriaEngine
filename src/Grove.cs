@@ -90,7 +90,10 @@ public class Walk : Behaviour
   scene.Graphics.OpenGL=true;scene.Graphics.Follow="Lantern";scene.Graphics.Radius=300;scene.Graphics.Ambient=.7f;scene.Graphics.Shadows=true;scene.Graphics.Particles=30;
   string label=lab?"Brush Lab":"Grove";
   if(lab){
-   scene.Name=label;
+   label="Brush Lab Area";scene.Name=label;
+   var meadow=new SceneBrush{Name="Wild grass",Symbol="✿",Layer=0,Area=true,Spacing=68,Radius=83};
+   foreach(var tuft in grass.Variants)meadow.Variants.Add(new BrushVariant{Name=tuft.Name,ImageId=tuft.ImageId,Width=tuft.Width,Height=tuft.Height});
+   data.SceneBrushes.Insert(0,meadow);
    scene.Canvas.Find("Controls").Text="BRUSH LAB    /    WASD";
    scene.Items.RemoveAll(o=>o.PaintedBy!=""&&o!=sample&&o.Y>125&&o.Y<450&&o.X<800);
    var pathBrush=new SceneBrush{Grid=true,CellSize=32,Layer=-1,Name="Stone path"};
@@ -116,12 +119,18 @@ public class Walk : Behaviour
   loaded.Release();
   if(lab){
    data.Release();OpenArgument(file);
-   Expect(path==file&&p.SceneBrushes.Count==3&&p.Palette.Count==3&&p.Scenes[0].Maps.Single().Cells.Count==8&&run==null,"Quoted project path opens without script execution");
+   Expect(path==file&&p.SceneBrushes.Count==4&&p.Palette.Count==3&&p.Scenes[0].Maps.Single().Cells.Count==8&&run==null,"Quoted project path opens without script execution");
    scene=p.Scenes[0];
   }else SetProject(data,null);
   Opacity=0;ShowInTaskbar=false;StartPosition=FormStartPosition.Manual;Location=new Point(-30000,-30000);WindowState=FormWindowState.Normal;Show();Size=new Size(1366,768);Arrange();
-  ShowBrushes(true);brushInspector.Visible=true;brushInspector.BringToFront();
+  ShowBrushes(true);if(lab){SelectBrush(0);PlanArea(new Point(320,218));}else{brushInspector.Visible=true;brushInspector.BringToFront();}
   using(var image=new Bitmap(Width,Height)){DrawToBitmap(image,new Rectangle(Point.Empty,Size));image.Save(Path.Combine(dir,"BrushEditor.png"));}
+  if(lab){
+   Ui.Load(Path.Combine(dir,"language-test.txt"));ChangeLanguage(true);Size=new Size(1080,710);Arrange();SelectBrush(0);PlanArea(new Point(320,218));
+   Expect(amountControl.Visible&&radiusText.Text=="Raio"&&amountControl.Right<editBrush.Left&&gallery.Controls.Count==4,"Compact Portuguese gallery fits 1080 width");
+   using(var image=new Bitmap(Width,Height)){DrawToBitmap(image,new Rectangle(Point.Empty,Size));image.Save(Path.Combine(dir,"BrushEditor-pt-BR.png"));}
+   ChangeLanguage(false);
+  }
   ShowBrushes(false);EnterScene(scene);
   var subject=run.First(o=>o.Name=="Lantern");
   var treeInstance=run.Single(o=>o.Id==sample.Id);

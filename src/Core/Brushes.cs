@@ -11,10 +11,17 @@ public partial class Item {
 public partial class Project {
  public List<SceneBrush> SceneBrushes=new List<SceneBrush>();
 }
+public enum BrushMode { Free, Area, Grid }
 public sealed class SceneBrush {
  public string Id=Guid.NewGuid().ToString("N");
  public string Name{get;set;}
- public bool Grid{get;set;}
+ [Browsable(false)] public bool Grid{get;set;}
+ [Browsable(false)] public bool Area{get;set;}
+ [XmlIgnore]public BrushMode Mode{get{return Grid?BrushMode.Grid:Area?BrushMode.Area:BrushMode.Free;}set{Grid=value==BrushMode.Grid;Area=value==BrushMode.Area;}}
+ public string Symbol{get;set;}
+ int radius=80,amount=3;
+ public int Radius{get{return radius;}set{radius=Math.Max(8,Math.Min(512,value));}}
+ public int Amount{get{return amount;}set{amount=Math.Max(1,Math.Min(32,value));}}
  public int Layer{get;set;}
  public int Spacing{get;set;}
  public int CellSize{get;set;}

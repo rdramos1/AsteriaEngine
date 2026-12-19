@@ -28,7 +28,7 @@ partial class Studio {
   scaleInfo.Visible=bar.Width>750;
  }
  void ExitPaint(){
-  FinishFree();freeMode=gridModeActive=false;
+  FinishFree();freeMode=gridModeActive=false;ClearMarks();
   EndStroke();
   paintMap=null;view.Cursor=Cursors.Default;
   if(paintButton!=null){paintButton.Text=Ui.T("Tiles");paintButton.BackColor=tile;paintButton.ForeColor=Color.WhiteSmoke;}

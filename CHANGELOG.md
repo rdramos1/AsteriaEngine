@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.14
+
+Preview. Brush gallery, compact creation and variant controls, circular paint and erase with exact placement markers.
+
 ## 0.1.13
 
 Preview. Open a quoted .ely path on startup, register the current-user Windows editor and generate Brush Lab with free and grid variants.

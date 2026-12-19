@@ -25,15 +25,8 @@ partial class Studio {
   brushSettings.ViewBackColor=ink;brushSettings.ViewForeColor=Color.WhiteSmoke;brushSettings.LineColor=tile;
   brushSettings.PropertySort=PropertySort.Alphabetical;brushInspector.BackColor=panel;brushInspector.Visible=false;
   foreach(var box in new[]{presets,variants,resources,variantScripts}){box.DropDownStyle=ComboBoxStyle.DropDownList;StyleCombo(box);}
-  Put(brushDock,presets,0,2,172,28);Put(brushDock,variants,0,39,172,28);
-  Put(brushDock,resources,0,74,172,28);
-  Btn(brushDock,Ui.T("+ Free"),180,0,94,()=>NewBrush(false));
-  Btn(brushDock,Ui.T("+ Grid"),278,0,94,()=>NewBrush(true));
-  Btn(brushDock,Ui.T("+ Variant"),180,36,94,AddVariant);
-  Btn(brushDock,Ui.T("Edit"),278,36,94,()=>{if(activeBrush!=null){brushInspector.Visible=!brushInspector.Visible;brushInspector.BringToFront();}});
-  Btn(brushDock,Ui.T("Paint"),180,72,94,ArmBrush,true);
-  Btn(brushDock,Ui.T("Stop"),278,72,94,ExitPaint);
-  Put(brushInspector,artwork,8,8,294,175);artwork.BackColor=ink;
+  SetupGallery();
+  Put(brushInspector,artwork,8,36,294,149);artwork.BackColor=ink;
   Btn(brushInspector,Ui.T("Brush"),8,190,87,()=>brushSettings.SelectedObject=presets.SelectedItem);
   Btn(brushInspector,Ui.T("Variant"),99,190,99,()=>brushSettings.SelectedObject=variants.SelectedItem);
   Btn(brushInspector,Ui.T("Close"),202,190,100,()=>brushInspector.Visible=false);
@@ -53,6 +46,8 @@ partial class Studio {
   hints.SetToolTip(artwork,Ui.T("Drag a rectangle over the image to set the solid box."));
  }
  void ShowBrushes(bool show){
+  galleryTools.Visible=show;selection.Visible=!show;
+  libraryTab.BackColor=show?tile:active;brushTab.BackColor=show?active:tile;
   brushDock.Visible=show;cards.Visible=!show;assetFilter.Visible=filterLabel.Visible=prev.Visible=next.Visible=!show;
   brushInspector.Visible=false;
   if(show)FillBrushes(Math.Max(0,presets.SelectedIndex),0);else ExitPaint();
@@ -71,7 +66,7 @@ partial class Studio {
    foreach(var v in ((SceneBrush)presets.SelectedItem).Variants)variants.Items.Add(v);
    if(variants.Items.Count>0)variants.SelectedIndex=Math.Min(Math.Max(0,variant),variants.Items.Count-1);
   }
-  updatingBrush=false;ChooseVariant();
+  updatingBrush=false;ChooseVariant();RebuildGallery();
  }
  void NewBrush(bool gridMode){
   if(resources.SelectedItem==null)return;
@@ -99,7 +94,7 @@ partial class Studio {
   if(activeVariant!=null){
    var src=Lookup(activeVariant.ScriptId);if(src!=null)variantScripts.SelectedItem=src;
   }
-  updatingBrush=false;artwork.Invalidate();
+  updatingBrush=false;artwork.Invalidate();SyncGallery();
   if(resume&&activeVariant!=null)ArmBrush();
  }
  RectangleF VariantRect(){
@@ -135,13 +130,13 @@ partial class Studio {
    StartPaint(map,activeVariant.Cell());gridModeActive=true;
   }else{
    freeMode=true;view.Cursor=Cursors.Cross;view.Focus();
-   Message(Ui.T("Free brush • Left paints, right erases, Esc stops"));
+   Message(AreaMode?Ui.T("Area • X marks show the next placements. Right-click erases."):Ui.T("Free brush • Left paints, right erases, Esc stops"));
   }
  }
- BrushVariant PickVariant(){
+ BrushVariant PickVariant(Random source=null){
   if(!activeBrush.Randomize||activeBrush.Variants.Count<=1)return activeVariant;
   double total=activeBrush.Variants.Sum(v=>(double)Math.Max(0,v.Weight));
-  var threshold=randomBrush.NextDouble()*total;
+  var threshold=(source??randomBrush).NextDouble()*total;
   foreach(var v in activeBrush.Variants){threshold-=Math.Max(0,v.Weight);if(threshold<0)return v;}
   return activeVariant;
  }
@@ -152,13 +147,13 @@ partial class Studio {
  bool FreeStart(MouseEventArgs e){
   if(!freeMode)return false;
   if(e.Button!=MouseButtons.Left&&e.Button!=MouseButtons.Right)return true;
-  var layer=scene.Layer(activeBrush.Layer);
-  if(layer!=null&&(layer.Locked||!layer.Visible))return true;
+  if(!BrushAllowed())return true;
   freeStroke=true;freeErase=e.Button==MouseButtons.Right;
   if(!testing)view.Capture=true;
   lastFree=Point.Round(Viewport().World(e.Location));PlaceFree(lastFree);return true;
  }
  void PlaceFree(Point pt){
+  if(AreaMode){StampArea(pt);return;}
   if(pt.X<0||pt.Y<0||pt.X>=W||pt.Y>=H)return;
   if(freeErase){
    var o=scene.Items.LastOrDefault(i=>i.PaintedBy==activeBrush.Id&&i.Layer==activeBrush.Layer&&Hit(i,pt));
@@ -175,12 +170,14 @@ partial class Studio {
  }
  bool FreeMove(MouseEventArgs e){
   if(!freeMode)return false;
-  if(!freeStroke)return true;
-  Point point=Point.Round(Viewport().World(e.Location));double spacing=Math.Max(3,activeBrush.Spacing);
+  Point point=Point.Round(Viewport().World(e.Location));
+  if(!freeStroke){if(AreaMode){PlanArea(point);view.Invalidate();}return true;}
+  double spacing=Math.Max(3,activeBrush.Spacing);
   for(int i=0;i<256;i++){
    double x=point.X-lastFree.X,y=point.Y-lastFree.Y,d=Math.Sqrt(x*x+y*y);if(d<spacing)break;
    lastFree=new Point(lastFree.X+(int)Math.Round(x*spacing/d),lastFree.Y+(int)Math.Round(y*spacing/d));PlaceFree(lastFree);
   }
+  if(AreaMode){PlanArea(point);view.Invalidate();}
   return true;
  }
  void FinishFree(){
