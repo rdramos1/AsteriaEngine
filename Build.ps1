@@ -42,6 +42,6 @@ Copy-Item "$build\AsteriaEngine.exe","$build\Asteria.Runtime.dll" $destination.F
 # Installer for the current user, with the editor inside.
 (Get-Content tools\Setup.cs -Encoding UTF8 -Raw).Replace('@VERSION@.0',$assembly).Replace('@VERSION@',$v)|Set-Content "$build\Setup.txt" -Encoding UTF8
 $setup=New-Item Distribution -ItemType Directory -Force
-& "$env:windir\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /target:winexe /nologo /optimize+ "/out:$($setup.FullName)\Instalar Asteria.exe" /reference:System.Windows.Forms.dll /reference:System.Drawing.dll "/win32icon:$build\Asteria.ico" "/resource:$build\AsteriaEngine.exe,editor" "/resource:$build\Asteria.Runtime.dll,runtime" "$build\Setup.txt"
+& "$env:windir\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /target:winexe /nologo /optimize+ "/out:$($setup.FullName)\Instalar Asteria.exe" /reference:System.Windows.Forms.dll /reference:System.Drawing.dll "/win32icon:$build\Asteria.ico" /win32manifest:tools\Setup.manifest "/resource:$build\Asteria.ico,logo" "/resource:$build\AsteriaEngine.exe,editor" "/resource:$build\Asteria.Runtime.dll,runtime" "$build\Setup.txt"
 if($LASTEXITCODE){throw 'Installer build failed'}
 Write-Output "Astéria Engine $v"
