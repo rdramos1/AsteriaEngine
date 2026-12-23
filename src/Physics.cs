@@ -31,8 +31,9 @@ partial class Studio {
    f.ShowDialog(this);
   }
  }
- void EditBody(){
-  if(pick==null)return;
+ void EditBody(){EditBodyFor(pick);}
+ bool EditBodyFor(Item pick){
+  bool applied=false;if(pick==null)return false;
   var b=pick.Body;
   using(var f=Config(Ui.T("Rigid body  /  ")+pick.Name,555)){
    Title(f,Ui.T("Motion"),16,10,130);Title(f,Ui.T("Shape"),200,10,140);
@@ -57,9 +58,10 @@ partial class Studio {
     b.Mode=(Asteria.BodyMode)mode.SelectedIndex;b.Shape=(Asteria.ColliderKind)shape.SelectedIndex;
     b.InitialX=(int)x.Value;b.InitialY=(int)y.Value;b.GravityScale=(int)g.Value;b.Mass=(int)m.Value;
     b.Drag=(int)drag.Value;b.Bounce=(int)bounce.Value;b.Group=(int)group.Value;b.Mask=(int)mask.Value;
-    b.ClampCollider=bounds.Checked;b.IgnoreTiles=ignore.Checked;Changed();f.Close();
+    b.ClampCollider=bounds.Checked;b.IgnoreTiles=ignore.Checked;if(pick==this.pick)Changed();applied=true;f.Close();
    },true);f.ShowDialog(this);
   }
+  return applied;
  }
 }
 

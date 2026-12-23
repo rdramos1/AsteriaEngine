@@ -37,11 +37,17 @@ partial class Studio {
   var game=Drop(Ui.T("Game"),429,54);
   var tools=Drop(Ui.T("Window"),484,64);
   LanguageMenu(tools);
+
+  Command(tools,Ui.T("Shortcuts and autosave"),Preferences);
+  PanelActions(tools);
   Command(file,Ui.T("New project"),()=>Replace(false),"Ctrl+N");
   Command(file,Ui.T("Open project…"),Open,"Ctrl+O");
   Command(file,Ui.T("Save"),()=>Save(false),"Ctrl+S");
   Command(file,Ui.T("Save as folder…"),()=>Save(true),"Ctrl+Shift+S");
+  Command(file,BF("Organize project folders…","Organizar as pastas do projeto…"),()=>OrganizeFolders(false),"",()=>folder!=null&&!folder.UsesLibraryPaths&&run==null);
+  Command(file,BF("Open project folder","Abrir a pasta do projeto"),()=>ShowOnDisk(null),"",()=>folder!=null);
   file.Items.Add(new ToolStripSeparator());
+  Command(file,Ui.T("Project hub"),ProjectHub);
   Command(file,Ui.T("Recover draft…"),Recover);
   Command(file,Ui.T("Restore previous version"),RestorePrevious,"",()=>path!=null&&System.IO.File.Exists(path+".asteria-anterior"));
   Command(file,Ui.T("Example • Moonlit Cove"),()=>Replace(true));
@@ -52,8 +58,9 @@ partial class Studio {
   Command(edit,Ui.T("Redo"),()=>Jump(1),"Ctrl+Y",()=>history.CanRedo);
   edit.Items.Add(new ToolStripSeparator());
   Command(edit,Ui.T("Edit history…"),HistoryPanel);
-  Command(edit,Ui.T("Duplicate selection"),Duplicate,"Ctrl+D",()=>pick!=null);
-  Command(edit,Ui.T("Delete selection"),Remove,"Delete",()=>pick!=null);
+  GroupActions(edit);
+  Command(edit,Ui.T("Duplicate selection"),DuplicateGroup,"Ctrl+D",()=>pick!=null);
+  Command(edit,Ui.T("Delete selection"),DeleteGroup,"Delete",()=>pick!=null);
   Command(world,Ui.T("Create or edit canvas…"),EditCanvas,"",()=>run==null);
   Command(world,Ui.T("Animator"),EditAnimator,"",()=>pick!=null&&run==null);
   Command(world,Ui.T("Hierarchy and groups"),EditHierarchy,"",()=>pick!=null&&run==null);
@@ -90,13 +97,26 @@ partial class Studio {
  }
  partial void ExtendCommands(ContextMenuStrip file,ContextMenuStrip edit,ContextMenuStrip world,ContextMenuStrip content,ContextMenuStrip game,ContextMenuStrip tools);
  void ShowHistory(){
+  ObjectsChanged();
   if(backEdit==null)return;
   backEdit.Enabled=history.CanUndo&&run==null;
   forwardEdit.Enabled=history.CanRedo&&run==null;
  }
  bool ContinuousEdit{get{return stroking;}}
  bool Shortcut(KeyEventArgs e){
+  if(bundle==null&&run==null&&layoutMode&&e.KeyCode==Keys.Escape){ExitLayout();SelectItem(null);return true;}
+  if(bundle==null&&run==null&&e.KeyCode==Keys.Delete&&
+     (filesUI.strip.ContainsFocus||BrushCardFocused||brushInspector.ContainsFocus||galleryTools.ContainsFocus)){
+   if(e.KeyData==Keys.Delete&&CardDelete())return true;
+   return false;
+  }
+  if(objectSearch.Focused)return false;
+  if(ObjectKeys(e))return true;
   if(AssetKeys(e))return true;
+  if(bundle==null&&run==null&&HandleBinding(e))return true;
+  if(rectDock.ContainsFocus)return false;
+  if(brushSearch.Focused)return false;
+  if(sceneSearch.Focused)return false;
   if(bundle!=null||run!=null||e.Alt||assetFilter.Focused&&!e.Control)return false;
   if(HistoryShortcut(e))return true;
   Action a=null;
@@ -109,12 +129,16 @@ partial class Studio {
     case Keys.I:a=Import;break;
    }
   }else if(!inputs.Any(t=>t.Focused)){
-   if(e.KeyCode==Keys.Delete&&pick!=null)a=Remove;
+   if(e.KeyCode==Keys.Delete&&pick!=null)a=DeleteGroup;
    if(e.KeyCode==Keys.G)a=()=>grid.PerformClick();
    if(e.KeyCode==Keys.F1)a=HelpEditor;
-   if(e.KeyCode==Keys.B)a=PaintDialog;
+   if(e.KeyCode==Keys.B)a=()=>ArmObject(SelectedObject());
    if(e.KeyCode==Keys.Escape&&(Painting||freeMode))a=ExitPaint;
-   if(e.KeyCode==Keys.R&&Painting)a=()=>{brush.Turns=(brush.Turns+1)%4;Message(Ui.T("Brush rotation • ")+brush.Turns*90+"°");};
+   else if(e.KeyCode==Keys.Escape&&sceneTool!=SceneTool.Move)a=()=>SetSceneTool(SceneTool.Move);
+   if(e.KeyCode==Keys.V)a=()=>SetSceneTool(SceneTool.Move);
+   if(e.KeyCode==Keys.M)a=()=>SetSceneTool(SceneTool.Box);
+   if(e.KeyCode==Keys.N)a=()=>SetSceneTool(SceneTool.Brush);
+   if(e.KeyCode==Keys.R&&Painting&&autoPaint==null)a=()=>{brush.Turns=(brush.Turns+1)%4;Message(Ui.T("Brush rotation • ")+brush.Turns*90+"°");};
    if(e.KeyCode==Keys.F)a=FrameSelection;
    if(e.KeyCode==Keys.Home)a=ResetView;
   }

@@ -76,6 +76,13 @@ internal struct Shape2 {
  internal static Shape2 Tile(TilePlane plane,TileCell cell){
   return new Shape2{X=(cell.X+.5)*plane.Size,Y=(cell.Y+.5)*plane.Size,HalfX=plane.Size*.5,HalfY=plane.Size*.5};
  }
+ // Piece 0 is the whole cell. 1 to 4 are thin borders: top, right, bottom and left.
+ internal static Shape2 Tile(TilePlane plane,TileCell cell,int piece){
+  var s=Tile(plane,cell);if(piece==0)return s;
+  double half=Math.Max(1,plane.Size/16.0),shift=plane.Size*.5-half;
+  if(piece==1||piece==3){s.HalfY=half;s.Y+=piece==1?-shift:shift;}else{s.HalfX=half;s.X+=piece==4?-shift:shift;}
+  return s;
+ }
  internal Shape2 Relative(Shape2 b){
   return new Shape2{X=X-b.X,Y=Y-b.Y,HalfX=HalfX+b.HalfX,HalfY=HalfY+b.HalfY,Radius=Radius+b.Radius};
  }
@@ -148,17 +155,24 @@ internal sealed class SimBody {
  internal Shape2 Shape{get{return Shape2.Of(Item,X,Y);}}
  internal Shape2 Before{get{return Shape2.Of(Item,LastX,LastY);}}
  internal void Sync(){
-  if(Item.X!=(int)Math.Round(X))X=Item.X;
-  if(Item.Y!=(int)Math.Round(Y))Y=Item.Y;
-  FromX=Item.X;FromY=Item.Y;LastX=X;LastY=Y;TravelX=TravelY=0;
+  FromX=Item.X;FromY=Item.Y;
+  if(X!=FromX&&FromX!=(int)Math.Round(X))X=FromX;
+  if(Y!=FromY&&FromY!=(int)Math.Round(Y))Y=FromY;
+  LastX=X;LastY=Y;TravelX=TravelY=0;
  }
 }
 
 // Rebuild the grid without allocating lists per pair. Large shapes
 // use a separate list to avoid duplicating them across many cells.
+// Int64.GetHashCode folds both coordinates by XOR, clustering square maps.
+internal sealed class CellHash:IEqualityComparer<long>{
+ internal static readonly CellHash Instance=new CellHash();
+ public bool Equals(long a,long b){return a==b;}
+ public int GetHashCode(long key){unchecked{return (int)(key>>32)*73856093^(int)key*19349663;}}
+}
 internal sealed class SpatialGrid {
  const double Cell=96;
- readonly Dictionary<long,List<SimBody>> buckets=new Dictionary<long,List<SimBody>>();
+ readonly Dictionary<long,List<SimBody>> buckets=new Dictionary<long,List<SimBody>>(CellHash.Instance);
  readonly Stack<List<SimBody>> spare=new Stack<List<SimBody>>();
  readonly List<SimBody> large=new List<SimBody>();
  readonly List<SimBody> all=new List<SimBody>();

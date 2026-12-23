@@ -10,7 +10,7 @@ using System.IO;
 public sealed class Layer2D {
  public int Number;
  public string Name="";
- public bool Visible=true,Locked;
+ public bool Visible=true,Locked,YSorting;
  public int Opacity=100,ParallaxX=100,ParallaxY=100;
  public override string ToString(){
   return Number+"   "+Name+(Visible?"":"   (hidden)")+(Locked?"   [locked]":"");
@@ -34,10 +34,11 @@ public sealed class CameraSettings {
  internal Item Resolve(IEnumerable<Item> objects){
   return !String.IsNullOrEmpty(TargetId)?objects.FirstOrDefault(o=>o.Id==TargetId):FollowPlayer?objects.FirstOrDefault(o=>o.IsPlayer):null;
  }
- internal void Fit(int w,int h){
+ internal void Fit(int w,int h,bool infinite=false){
   LeftMargin=Math.Max(0,Math.Min(w-1,LeftMargin));RightMargin=Math.Max(0,Math.Min(w-1-LeftMargin,RightMargin));
   TopMargin=Math.Max(0,Math.Min(h-1,TopMargin));BottomMargin=Math.Max(0,Math.Min(h-1-TopMargin,BottomMargin));
-  Width=Math.Max(0,Math.Min(w,Width));Height=Math.Max(0,Math.Min(h,Height));
+  Width=Math.Max(0,Math.Min(infinite?8192:w,Width));Height=Math.Max(0,Math.Min(infinite?8192:h,Height));
+  if(infinite)return;
   StartX=Math.Max(-1,Math.Min(w,StartX));StartY=Math.Max(-1,Math.Min(h,StartY));
  }
 }
@@ -53,6 +54,8 @@ public partial class Scene {
 namespace Asteria {
  // Camera simulation never modifies editor settings.
  public sealed class Camera2D {
+  public const int PrecisionLimit=8388608;
+  readonly bool infinite;
   readonly int worldWidth,worldHeight;
   readonly float referenceWidth,referenceHeight;
   public RectangleF Limits{get;private set;}
@@ -86,25 +89,26 @@ namespace Asteria {
    return Math.Max(lo,Math.Min(hi,x));
   }
   internal Camera2D(Scene scene,Item player,CameraSettings custom=null){
-   var settings=(custom??scene.Camera).Copy();settings.Fit(scene.Width,scene.Height);
-   worldWidth=scene.Width;worldHeight=scene.Height;
-   referenceWidth=settings.Width>0?Math.Min(worldWidth,settings.Width):worldWidth;
-   referenceHeight=settings.Height>0?Math.Min(worldHeight,settings.Height):worldHeight;
+   var settings=(custom??scene.Camera).Copy();settings.Fit(scene.Width,scene.Height,scene.InfiniteWorld);
+   infinite=scene.InfiniteWorld;worldWidth=scene.Width;worldHeight=scene.Height;
+   referenceWidth=scene.InfiniteWorld?(settings.Width>0?settings.Width:960):settings.Width>0?Math.Min(worldWidth,settings.Width):worldWidth;
+   referenceHeight=scene.InfiniteWorld?(settings.Height>0?settings.Height:540):settings.Height>0?Math.Min(worldHeight,settings.Height):worldHeight;
    Limits=RectangleF.FromLTRB(settings.LeftMargin,settings.TopMargin,worldWidth-settings.RightMargin,worldHeight-settings.BottomMargin);
+   if(infinite)Limits=new RectangleF(-PrecisionLimit,-PrecisionLimit,2*PrecisionLimit,2*PrecisionLimit);
    float fit=Math.Min(1f,Math.Min(Limits.Width/referenceWidth,Limits.Height/referenceHeight));
    referenceWidth*=fit;referenceHeight*=fit;
    DeadZoneX=settings.DeadX;DeadZoneY=settings.DeadY;
    Zoom=settings.ZoomPercent/100f;
    Lag=settings.LagMs/1000f;
    OffsetX=settings.OffsetX;OffsetY=settings.OffsetY;
-   desiredX=settings.StartX<0?worldWidth/2f:settings.StartX;
-   desiredY=settings.StartY<0?worldHeight/2f:settings.StartY;
+   desiredX=settings.StartX==-1?worldWidth/2f:settings.StartX;
+   desiredY=settings.StartY==-1?worldHeight/2f:settings.StartY;
    if(settings.FollowPlayer||!String.IsNullOrEmpty(settings.TargetId))Target=player;
    Snap();
   }
   void Limit(){
-   X=Clamp(X,Limits.Left+Width/2,Limits.Right-Width/2);
-   Y=Clamp(Y,Limits.Top+Height/2,Limits.Bottom-Height/2);
+   X=Clamp(X,infinite?Limits.Left:Limits.Left+Width/2,infinite?Limits.Right:Limits.Right-Width/2);
+   Y=Clamp(Y,infinite?Limits.Top:Limits.Top+Height/2,infinite?Limits.Bottom:Limits.Bottom-Height/2);
   }
   public void Center(float x,float y){
    Target=null;desiredX=x;desiredY=y;Snap();
@@ -126,7 +130,7 @@ namespace Asteria {
     tx=X+tx-Clamp(tx,dead.Left,dead.Right);
     ty=Y+ty-Clamp(ty,dead.Top,dead.Bottom);
    }
-   tx=Clamp(tx,Limits.Left+Width/2,Limits.Right-Width/2);ty=Clamp(ty,Limits.Top+Height/2,Limits.Bottom-Height/2);
+   tx=Clamp(tx,infinite?Limits.Left:Limits.Left+Width/2,infinite?Limits.Right:Limits.Right-Width/2);ty=Clamp(ty,infinite?Limits.Top:Limits.Top+Height/2,infinite?Limits.Bottom:Limits.Bottom-Height/2);
    float t=Lag<=0?1:1-(float)Math.Exp(-Math.Max(0,dt)/Lag);
    X+=(tx-X)*t;Y+=(ty-Y)*t;
    Limit();
@@ -138,9 +142,9 @@ namespace Asteria {
 struct Projection {
  internal float K,Cx,Cy,HalfX,HalfY;
  internal RectangleF Clip;
- internal Projection(Size space,RectangleF window,float zoom,PointF pan,int border,bool game){
+ internal Projection(Size space,RectangleF window,float zoom,PointF pan,int border,bool game,bool absolute=false){
   HalfX=space.Width*.5f;HalfY=space.Height*.5f;
-  K=Math.Max(.001f,Math.Min(Math.Max(1,space.Width-border*2)/window.Width,Math.Max(1,space.Height-border*2)/window.Height)*zoom);
+  K=absolute?zoom:Math.Max(.001f,Math.Min(Math.Max(1,space.Width-border*2)/window.Width,Math.Max(1,space.Height-border*2)/window.Height)*zoom);
   Cx=window.Left+window.Width*.5f+pan.X;Cy=window.Top+window.Height*.5f+pan.Y;
   Clip=game?window:new RectangleF(Cx-HalfX/K,Cy-HalfY/K,2*HalfX/K,2*HalfY/K);
  }
@@ -151,6 +155,13 @@ struct Projection {
 public partial class Project {
  partial void ValidateWorld(){
   foreach(var s in Scenes){
+   if(s.Canvas==null||s.Canvas.Widgets==null||s.Canvas.Widgets.Any(w=>w==null||String.IsNullOrEmpty(w.Id))||
+      s.Canvas.Widgets.Select(w=>w.Id).Distinct().Count()!=s.Canvas.Widgets.Count)
+    throw new InvalidDataException("Invalid Canvas in "+s.Name);
+   foreach(var widget in s.Canvas.Widgets){
+    if(!String.IsNullOrEmpty(widget.ParentId)&&s.Canvas.ParentOf(widget)==null)throw new InvalidDataException("Unknown Canvas parent");
+    s.Canvas.Depth(widget);
+   }
    var camera=s.Camera;
    if(camera==null||camera.GuideOpacity<0||camera.GuideOpacity>100||camera.Width<0||camera.Width>8192||camera.Height<0||camera.Height>8192||
      camera.ZoomPercent<100||camera.ZoomPercent>1600||camera.LagMs<0||camera.LagMs>10000)

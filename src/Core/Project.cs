@@ -20,7 +20,9 @@ public partial class Asset {
  public void Decode(){
   if(Data==null||Data.Length==0)throw new InvalidDataException("Empty asset: "+Name);
   if(Audio){new SampleClip(Data);return;}
-  using(var ms=new MemoryStream(Data,false))
+  var bitmapData=Data;
+  if(AseFile.IsArt(Name)&&!Missing)bitmapData=derived??new AseFile(Data,ResourceId).png;
+  using(var ms=new MemoryStream(bitmapData,false))
   using(var img=System.Drawing.Image.FromStream(ms)){
    if(img.Width>16384||img.Height>16384||(long)img.Width*img.Height>67108864)
     throw new InvalidDataException("Image exceeds 64 megapixels or 16384 pixels on one side: "+Name);
@@ -53,7 +55,7 @@ public partial class Item {
  [Browsable(false)][XmlElement("Papel")]public string LegacyRole{get;set;}
  [Browsable(false)]public int Art,Sound=-1;
  public override string ToString(){return Layer+"    "+Name;}
- public Item Copy(){var o=(Item)MemberwiseClone();DetachCopy(o);o.Animator=Animator.Copy();o.Body=Body.Copy();o.Clips=Clips.Select(c=>c.Copy()).ToList();o.StopAnimation();o.Components=Components.Select(c=>c.Copy()).ToList();return o;}
+ public Item Copy(){var o=(Item)MemberwiseClone();DetachCopy(o);o.Animator=Animator.Copy();o.Body=Body.Copy();o.Clips=Clips.Select(c=>c.Copy()).ToList();o.StopAnimation();o.Sprites=Sprites.Select(s=>s.Copy()).ToList();o.Components=Components.Select(c=>c.Copy()).ToList();return o;}
 }
 public partial class Scene {
  public int Width=960,Height=540;

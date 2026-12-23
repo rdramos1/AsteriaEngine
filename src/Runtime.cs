@@ -59,16 +59,20 @@ partial class Studio {
  }
  Asteria.Behaviour Construct(Item item,Link link,Type t){
    var b=(Asteria.Behaviour)Activator.CreateInstance(t);
-   b.LinkId=link.Id;b.Camera=gameCamera;b.SceneWidth=W;b.SceneHeight=H;b.SceneName=current.Name;b.Request=RequestScene;
+   b.LinkId=link.Id;b.Camera=gameCamera;b.InfiniteWorld=current.InfiniteWorld;b.SceneWidth=W;b.SceneHeight=H;b.SceneName=current.Name;b.Request=RequestScene;
    b.Input=input;ConnectGame(b,item);b.Self=item;b.Key=k=>keys.Contains(k);b.Find=n=>run.FirstOrDefault(v=>v.Name==n);
    ConfigureDebug(b);b.Score=()=>score;
    b.PlaySound=()=>PlayItem(item);
-   foreach(var setting in link.Fields){
-    var field=t.GetField(setting.Name,BindingFlags.Public|BindingFlags.Instance);
-    if(field==null||field.IsInitOnly)throw new Exception(t.Name+Ui.T(" • check Fields for ")+item.Name+" ("+setting.Name+")");
-    field.SetValue(b,ConvertField(field.FieldType,setting.Value));
-   }
+   ApplyComponentFields(b,link);
    return b;
+ }
+ void ApplyComponentFields(Asteria.Behaviour component,Link link){
+  var type=component.GetType();
+  foreach(var setting in link.Fields){
+   var field=type.GetField(setting.Name,BindingFlags.Public|BindingFlags.Instance);
+   if(field==null||field.IsInitOnly)throw new Exception(type.Name+Ui.T(" • check Fields for ")+component.Self.Name+" ("+setting.Name+")");
+   field.SetValue(component,ConvertField(field.FieldType,setting.Value));
+  }
  }
  void StopScripts(){
   ending=true;pendingObjects.Clear();types.Clear();
@@ -82,10 +86,12 @@ partial class Studio {
   if(testing)throw new InvalidOperationException("Tests cannot authorize loaded projects.");
   return MessageBox.Show(this,Ui.T("Run C# in ")+target.Name+Ui.T(" and available prefabs?\n\n")+string.Join(", ",names)+Ui.T("\n\nCode runs with your account permissions, including file and network access. There is no sandbox. Only continue if you have reviewed and trust every script."),Ui.T("Astéria Engine @VERSION@ • Allow local execution"),MessageBoxButtons.YesNo,MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2)==DialogResult.Yes;
  }
+ readonly HashSet<Item> frameMembers=new HashSet<Item>();
  void Frame(float dt){
+  frameMembers.Clear();if(live.Count>12)frameMembers.UnionWith(run);
   SampleControls(dt);
   foreach(var b in live){
-   if(!b.Self.ActiveInHierarchy||!run.Contains(b.Self))continue;
+   if(!b.Self.ActiveInHierarchy||!(live.Count>12?frameMembers.Contains(b.Self):run.Contains(b.Self)))continue;
    try{b.Update(dt);}catch(Exception e){throw new Exception(b.Self.Name+" / "+b.GetType().Name+".Update — "+e.Message);}
   }
  }

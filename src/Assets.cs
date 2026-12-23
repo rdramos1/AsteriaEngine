@@ -21,13 +21,43 @@ partial class Studio {
   RefreshScene(pick);
   Changed();
  }
- void NewPrefab(){
-  if(pick==null)return;
-  var text=Ask(Ui.T("Create prefab from selection"),pick.Name+Ui.T(" • template"));
-  if(text=="")return;
-  var model=p.Define(pick,text,Folder());
-  RefreshMedia(model);
-  Message(Ui.T("Prefab created. Double-click the thumbnail to create an instance."));
+ void NewPrefab(){SaveHierarchyObject(pick);}
+ void SaveHierarchyObject(Item item){
+  if(run!=null||item==null||!scene.Items.Contains(item)||bundle!=null)return;
+  var dirs=new[]{""}.Concat(ObjectFolders().OrderBy(f=>f)).ToArray();
+  var folder="";
+  using(var d=Config(Ui.T("Save as object…"),314)){
+   d.ClientSize=new Size(442,314);
+   Title(d,BF("Object name","Nome do objeto"),18,8,400);
+   var name=Put(d,new TextBox{Name="ModelName",Text=FreeObjectName(item.Name,folder)},18,37,406,26);StyleField(name);
+   Title(d,BF("Folder in Objects","Pasta em Objetos"),18,69,400);
+   var path=Put(d,new GraphiteCombo{Name="ModelFolder"},14,98,414,28);InitList(path);
+   foreach(var dir in dirs)path.Items.Add(BF("Objects","Objetos")+(dir==""?"":" / "+dir));
+   path.SelectedIndex=Array.IndexOf(dirs,folder);
+   var note=Put(d,new Label{Text=(scene.Items.Any(child=>child.ParentId==item.Id)?
+    BF("Only this item is saved. Children stay in the scene.","Somente este item será salvo. Os filhos ficam na cena."):
+    BF("The original stays in place and links to the new object.","O original fica no lugar e será vinculado ao novo objeto."))+
+    (String.IsNullOrEmpty(item.PrefabId)?"":"\n"+BF("This replaces its link. The old model stays intact.","O vínculo anterior será substituído. O modelo antigo será mantido."))},18,141,405,65);
+   note.ForeColor=dim;
+   var warning=Put(d,new Label{Name="ModelWarning"},18,207,405,44);warning.ForeColor=Color.LightSalmon;
+   d.CancelButton=Btn(d,Ui.T("Cancel"),147,261,126,d.Close);
+   var save=Btn(d,BF("Save object","Salvar objeto"),282,261,142,()=>{
+    string key=name.Text.Trim(),dest=dirs[path.SelectedIndex];
+    try{p.UniqueName(key,"");}catch(InvalidDataException){
+     warning.Text=BF("Invalid or duplicate name. Choose another name or folder.","Nome inválido ou já usado. Escolha outro nome ou pasta.");name.Focus();return;
+    }
+    if(run!=null||!scene.Items.Contains(item))return;
+    FlushEdit();BeginBatch(Ui.T("Save as object…"));
+    try{
+     var model=p.Define(item,key,"");model.Group=dest;model.InObjects=true;
+     model.Blueprint.Name=key;model.Blueprint.ObjectRevision=0;
+     RefreshTree(model);RefreshScene(item);Changed();
+    }finally{EndBatch();}
+    d.DialogResult=DialogResult.OK;
+    Message(BF("Object saved in the Objects panel.","Objeto salvo na aba Objetos."));
+   },true);
+   save.Name="SaveModel";d.AcceptButton=save;PrepareTestDialog(d);d.ShowDialog(this);
+  }
  }
  void RevertPrefab(){
   var template=Linked;
@@ -38,9 +68,9 @@ partial class Studio {
  }
  void UpdatePrefab(){
   var template=Linked;if(template==null)return;
-  if(MessageBox.Show(this,Ui.T("Update instances of ")+template.Name+Ui.T(" in every scene?\nNames, positions, rotations and layers are preserved. Other local changes will be replaced."),Ui.T("Apply to prefab"),MessageBoxButtons.YesNo,MessageBoxIcon.Question,MessageBoxDefaultButton.Button2)!=DialogResult.Yes)return;
-  int n=p.Propagate(template,pick);RefreshMedia(template);
-  Message(Ui.T("Template updated in ")+n+Ui.T(" other instances."));
+  if(MessageBox.Show(this,BF("Update this template and its linked instances, keeping overrides?","Atualizar modelo e instâncias vinculadas mantendo personalizações?"),template.Name,MessageBoxButtons.YesNo)!=DialogResult.Yes)return;
+  var draft=pick.Copy();draft.Name=template.Blueprint.Name;
+  SaveObject(template,template.Name,template.Folder,draft,new List<Source>(),true);
  }
  void DetachPrefab(){
   if(Linked==null)return;pick.PrefabId="";RefreshScene(pick);Changed();
@@ -54,7 +84,7 @@ partial class Studio {
   var r=Resource();if(!HasResource())return;
   if(p.Uses(r).Count!=0){ShowUses();return;}
   if(MessageBox.Show(this,Ui.T("Remove ")+Project.FileNameOf(r)+Ui.T(" from the project? The original file stays on disk."),Ui.T("Assets"),MessageBoxButtons.YesNo,MessageBoxIcon.Question,MessageBoxDefaultButton.Button2)!=DialogResult.Yes)return;
-  StopAudio();preview.Image=thumb.Image=null;p.DeleteEntry(r);RefreshMedia("");
+  StopAudio();preview.Image=thumb.Image=null;if(folder!=null)folder.Forget(r);p.DeleteEntry(r);RefreshMedia("");
  }
  void ShowUses(){
   object r=Resource();if(!HasResource())return;
@@ -73,13 +103,14 @@ partial class Studio {
   try{p.CheckSheet(replacement);}catch{if(replacement.Image!=null)replacement.Image.Dispose();throw;}
   StopAudio();
   if(a.Image!=null){thumb.Image=preview.Image=null;a.Image.Dispose();}
-  a.Image=replacement.Image;a.Data=bytes;
+  a.Image=replacement.Image;a.Data=bytes;a.derived=null;
+  if(AseFile.IsArt(a.Name))p.RefreshAse(a,new AseFile(bytes,a.ResourceId));
   RefreshMedia(a);
  }
  void Reimport(){
   var a=Resource() as Asset;var script=Resource() as Source;
   if(a==null&&script==null)return;
-  using(var d=new OpenFileDialog{Title=Ui.T("Replace content and keep references"),Filter=script!=null?"C#|*.cs":a.Audio?"WAV PCM|*.wav":Ui.T("Images|*.png;*.jpg;*.jpeg;*.bmp;*.gif")}){
+  using(var d=new OpenFileDialog{Title=Ui.T("Replace content and keep references"),Filter=script!=null?"C#|*.cs":a.Audio?"WAV PCM|*.wav":AseFile.IsArt(a.Name)?"Aseprite|*.aseprite;*.ase":Ui.T("Images|*.png;*.jpg;*.jpeg;*.bmp;*.gif")}){
    if(d.ShowDialog(this)!=DialogResult.OK)return;
    if(script!=null){script.Text=File.ReadAllText(d.FileName);RefreshMedia(script);}
    else ReplaceMedia(a,File.ReadAllBytes(d.FileName));
@@ -94,8 +125,8 @@ partial class Studio {
   }
  }
  void InsertAt(object selected,Point position){
-  int x=Math.Max(0,Math.Min(W,position.X)),y=Math.Max(0,Math.Min(H,position.Y));
-  var model=selected as Prefab;
+  int x=scene.InfiniteWorld?position.X:Math.Max(0,Math.Min(W,position.X)),y=scene.InfiniteWorld?position.Y:Math.Max(0,Math.Min(H,position.Y));
+  var model=(selected as Prefab)??AnimatedModel(selected as Asset);
   if(model!=null){
    var o=model.Spawn(x,y);scene.Items.Add(o);RefreshScene(o);Changed();return;
   }
@@ -129,7 +160,9 @@ partial class Studio {
   Command(content,Ui.T("Remove asset"),RemoveResource,"",()=>HasResource()&&selectedFiles.Count<=1);
  }
  void PrefabActions(ContextMenuStrip list){
-  Command(list,Ui.T("Create prefab from selection…"),NewPrefab,"",()=>pick!=null);
+  Command(list,Ui.T("Save as object…"),NewPrefab,"",()=>pick!=null&&run==null&&bundle==null);
+  Command(list,BF("Edit linked object…","Editar objeto vinculado…"),()=>RevealObject(Linked),"",()=>Linked!=null&&run==null);
+  Command(list,BF("Choose object sprite…","Escolher imagem do objeto…"),SelectObjectSprite,"",()=>pick!=null&&pick.Sprites.Count>0);
   Command(list,Ui.T("Apply to prefab…"),UpdatePrefab,"",()=>Linked!=null);
   Command(list,Ui.T("Revert to prefab"),RevertPrefab,"",()=>Linked!=null);
   Command(list,Ui.T("Unlink prefab"),DetachPrefab,"",()=>Linked!=null);
@@ -138,37 +171,16 @@ partial class Studio {
   edit.Items.Add(new ToolStripSeparator());PrefabActions(edit);
   content.Items.Add(new ToolStripSeparator());ContentActions(content);
   var local=ExtraMenu();tree.ContextMenuStrip=local;
-  Command(local,Ui.T("Open / insert"),Insert);ContentActions(local);
+  ImageActions(local);ObjectActions(local);FileCopyActions(local,()=>browsePath,true);ContentActions(local);
   tree.NodeMouseClick+=(s,e)=>{if(e.Button==MouseButtons.Right&&e.Node.Tag is string)tree.SelectedNode=e.Node;};
-  objects.ContextMenuStrip=ExtraMenu();
-  objects.MouseDown+=(s,e)=>{if(e.Button==MouseButtons.Right){int index=objects.IndexFromPoint(e.Location);if(index>=0)objects.SelectedIndex=index;}};
-  PrefabActions(objects.ContextMenuStrip);
   Put(dock,filterLabel,245,7,54,24);filterLabel.Text=Ui.T("Search");filterLabel.ForeColor=dim;filterLabel.TextAlign=ContentAlignment.MiddleRight;
   Put(dock,assetFilter,305,8,128,24);assetFilter.BackColor=ink;
   assetFilter.TextChanged+=(s,e)=>FilterCards();
   assetFilter.KeyDown+=(s,e)=>{if(e.KeyCode==Keys.Escape){assetFilter.Clear();e.SuppressKeyPress=true;}};
-  view.AllowDrop=true;
-  view.DragOver+=(s,e)=>e.Effect=run==null&&bundle==null&&moving!=null&&moving.Length==1&&e.Data.GetDataPresent(typeof(TreeNode))?DragDropEffects.Copy:DragDropEffects.None;
-  view.DragDrop+=(s,e)=>{
-   if(run!=null||bundle!=null||moving==null||moving.Length!=1)return;
-   var node=e.Data.GetData(typeof(TreeNode)) as TreeNode;
-   if(node!=null&&node.TreeView==tree&&!(node.Tag is string))
-    Safe(()=>InsertAt(node.Tag,Local(view.PointToClient(new Point(e.X,e.Y)))));
-  };
  }
- void FilterCards(){
-  string term=assetFilter.Text.Trim();
-  cards.SuspendLayout();
-  foreach(Control card in cards.Controls){
-   var name=Project.DirOf(card.Tag)+"/"+Project.FileNameOf(card.Tag);
-   var folder=browsePath;
-   card.Visible=term==""?(folder==""||name.StartsWith(folder+"/",StringComparison.OrdinalIgnoreCase)):
-    term.Split(new[]{' '},StringSplitOptions.RemoveEmptyEntries).All(word=>name.IndexOf(word,StringComparison.CurrentCultureIgnoreCase)>=0);
-  }
-  cards.AutoScrollPosition=Point.Empty;
-  cards.ResumeLayout();
- }
+ void FilterCards(){if(p!=null&&root!=null)Populate();}
  void LayoutAssets(){
+  
   assetFilter.Left=dock.Width-223;
   filterLabel.Left=assetFilter.Left-62;
   selection.Width=Math.Max(8,filterLabel.Left-selection.Left-3);

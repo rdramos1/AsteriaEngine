@@ -33,6 +33,7 @@ partial class Studio {
  }
  int SelectionIndex{get{return pick==null?-1:scene.Items.IndexOf(pick);}}
  void InitHistory(){
+  if(bundle==null)ReadPreferences();
   rescueTimer.Tick+=(s,e)=>SaveRecovery();
   if(!testing)rescueTimer.Start();
   FormClosed+=(s,e)=>{
@@ -65,10 +66,16 @@ partial class Studio {
   string backup=full+".asteria-anterior";
   bool sameFile=path!=null&&String.Equals(Path.GetFullPath(path),full,StringComparison.OrdinalIgnoreCase);
   Func<bool> check=sameFile?(Func<bool>)(()=>VersionOf(full)==diskVersion):null;
-  if(folder!=null&&sameFile)folder.Save(p);
+  if(gitBusy)throw new InvalidOperationException(BF("Git is still working on this project. Try again in a moment.","O Git ainda está mexendo neste projeto. Tente de novo daqui a pouco."));
+  if(folder!=null&&sameFile){
+   SyncFolder(true);Cursor=Cursors.WaitCursor;var clock=System.Diagnostics.Stopwatch.StartNew();
+   folder.Progress=(n,all)=>{if(clock.ElapsedMilliseconds<400||testing)return;note.Text="    "+BF("Saving ","Salvando ")+n+" / "+all;note.Refresh();};
+   try{folder.Save(p);}finally{folder.Progress=null;Cursor=Cursors.Default;}
+   gitStale=true;
+  }
   else{p.SaveAtomic(full,backup,check);folder=null;}
   diskVersion=VersionOf(full);
-  path=full;dirty=false;history.Clean();queued=null;
+  path=full;RememberProject(full);dirty=false;history.Clean();queued=null;
   if(recovery!=null)recovery.Discard();
   Caption();ShowHistory();Message(Ui.T("Project saved to ")+full);
  }
@@ -99,6 +106,11 @@ partial class Studio {
   EndDrag();FlushEdit();
   if((direction<0&&!history.CanUndo)||(direction>0&&!history.CanRedo))return;
   var target=history.Target(direction);
+  bool wasGallery=brushOnly||BrushCardFocused,onlyBrushes=brushOnly;
+  bool cardFocus=BrushCardFocused||addBrushCard.Focused;
+  string cardId=activeBrush==null?null:activeBrush.Id;
+  int cardIndex=presets.SelectedIndex;
+  string armedId=armedObject==null?null:armedObject.Id;
   var restored=target.Restore(true);
   var title=Math.Abs(direction)>1?Ui.T("Recovered state • ")+target.Summary:direction<0?Ui.T("Undone • ")+history.Current.Summary:Ui.T("Redone • ")+target.Summary;
   historyJump=true;
@@ -106,8 +118,17 @@ partial class Studio {
    SetProject(restored,path);
    history.Advance(direction);
    SelectItem(scene.Items.ElementAtOrDefault(target.Selection));
+   if(wasGallery){
+    int index=p.SceneBrushes.FindIndex(b=>b.Id==cardId);
+    if(index>=0)Browse(false,p.SceneBrushes[index].Folder,false);
+    ShowBrushes(onlyBrushes);
+    if(index<0)index=Math.Max(0,Math.Min(cardIndex,p.SceneBrushes.Count-1));
+    if(index<presets.Items.Count)presets.SelectedIndex=index;
+    if(cardFocus)FocusBrushCard();
+   }
    dirty=history.Dirty;queued=null;Caption();ShowHistory();
    if(!dirty&&recovery!=null)recovery.Discard();
+   if(armedId!=null)ArmObject(p.Prefabs.Find(m=>m.Id==armedId));
    Message(title);
   }finally{historyJump=false;}
  }

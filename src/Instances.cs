@@ -20,7 +20,7 @@ partial class Studio {
   var choices=p.Prefabs.Where(t=>string.Equals(t.Name,key,StringComparison.OrdinalIgnoreCase)||
     string.Equals((t.Folder+"/"+t.Name).Trim('/'),key,StringComparison.OrdinalIgnoreCase)).ToList();
   if(choices.Count!=1)throw new ArgumentException(choices.Count==0?Ui.T("Prefab not found: ")+key:Ui.T("Ambiguous prefab. Use folder/name: ")+key);
-  var item=choices[0].Spawn(Math.Max(0,Math.Min(W,x)),Math.Max(0,Math.Min(H,y)));
+  var item=choices[0].Spawn(current.InfiniteWorld?x:Math.Max(0,Math.Min(W,x)),current.InfiniteWorld?y:Math.Max(0,Math.Min(H,y)));
   item.Body.Reset();pendingObjects.Add(item);
   return item;
  }
@@ -33,7 +33,7 @@ partial class Studio {
   pendingObjects.Clear();
   int first=live.Count;
   foreach(var item in batch){
-   if(!string.IsNullOrEmpty(item.DefaultClip))item.PlayAnimation(item.DefaultClip);
+   item.StartDefaultAnimation();
    if(player==null&&item.IsPlayer){
     player=item;
     foreach(var script in live)script.Player=player;

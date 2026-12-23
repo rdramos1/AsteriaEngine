@@ -68,7 +68,7 @@ internal sealed class ViewIndex {
   internal bool large;
   internal bool Same(Entry other){return x0==other.x0&&y0==other.y0&&x1==other.x1&&y1==other.y1&&large==other.large;}
  }
- readonly Dictionary<long,HashSet<int>> cells=new Dictionary<long,HashSet<int>>();
+ readonly Dictionary<long,HashSet<int>> cells=new Dictionary<long,HashSet<int>>(CellHash.Instance);
  readonly HashSet<int> global=new HashSet<int>();
  readonly List<int> found=new List<int>();
  int[] seen=new int[0];
@@ -114,6 +114,10 @@ internal sealed partial class SceneRenderer {
  internal bool IndexEnabled=true;
  internal int Candidates;
  internal IEnumerable<Item> Visible(Projection v){
+  var input=CandidatesInLayerOrder(v);
+  return current.Layers.Any(l=>l.YSorting)?current.SortByLayer(input):input;
+ }
+ IEnumerable<Item> CandidatesInLayerOrder(Projection v){
   var ordered=OrderForDisplay(run??current.Items);
   if(!IndexEnabled||ordered.Length<384||v.Clip.Width>16384||v.Clip.Height>16384){
    Candidates=ordered.Length;foreach(var o in ordered)yield return o;yield break;
@@ -125,6 +129,8 @@ internal sealed partial class SceneRenderer {
 }
 namespace Asteria {
  public sealed partial class Game2D {
+  public int DrawnSprites{get{return renderer.drawnCount;}}
+  public int CulledSprites{get{return renderer.culledCount;}}
   public int RenderCandidates{get{return renderer.Candidates;}}
   public bool SpatialCulling{get{return renderer.IndexEnabled;}set{renderer.IndexEnabled=value;}}
  }

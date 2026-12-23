@@ -43,4 +43,4 @@ Choose **Window → Language → Português (Brasil)**. To switch back choose **
 
 ## Folder projects
 
-Use File → Save as folder and choose an empty directory. A small .ely manifest opens the folder. Legacy single-file projects remain readable. See [Folder projects](docs/Folders.md) for conversion, API and conflict handling.
+Use File → Save as folder and choose an empty directory. A small .ely manifest opens the folder. Legacy single-file projects remain readable. See [Folder projects](docs/Manual.md#project-folders-and-copying) for conversion, API and conflict handling.

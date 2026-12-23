@@ -20,19 +20,19 @@ public partial class Item {
  }
 }
 
-public class Prefab {
+public partial class Prefab {
  public string Id=Guid.NewGuid().ToString("N"),Name,Folder="";
  public Item Blueprint;
  public override string ToString(){return "◇   "+Name;}
 
  public Item Spawn(int x,int y){
   var item=Blueprint.NewInstance();
-  item.X=x;item.Y=y;item.PrefabId=Id;
+  item.SetParent(null);item.X=x;item.Y=y;item.PrefabId=Id;item.ObjectRevision=Revision;
   return item;
  }
  internal Item Restore(Item instance){
   var result=Spawn(instance.X,instance.Y);
-  result.Id=instance.Id;
+  result.Id=instance.Id;result.ParentId=instance.ParentId;
   result.Name=instance.Name;
   result.Rotation=instance.Rotation;
   result.Layer=instance.Layer;
@@ -137,6 +137,11 @@ public partial class Project {
   foreach(var model in Prefabs)if(referenced(model.Blueprint))hits.Add("Prefab   /   "+model.Name);
   foreach(var brush in SceneBrushes)foreach(var v in brush.Variants)
    if(a!=null&&v.ImageId==a.ResourceId||definition!=null&&v.PrefabId==definition.Id||source!=null&&v.ScriptId==source.Id)hits.Add("Brush / "+brush.Name);
+  if(definition!=null){
+   foreach(var s in Scenes)foreach(var map in s.Maps)
+    if(map.Cells.Any(c=>c.Template==definition.Id))hits.Add("Tilemap / "+s.Name+" / "+map.Name);
+   foreach(var entry in Palette.Where(t=>t.Brush.Template==definition.Id))hits.Add("Material / "+entry.Name);
+  }
   ExtraUses(resource,hits);
   return hits;
  }
@@ -161,7 +166,7 @@ public partial class Project {
  internal Prefab Define(Item source,string name,string folder){
   var model=new Prefab{Name=UniqueName(name,folder),Folder=folder};
   model.Update(source);Prefabs.Add(model);
-  source.PrefabId=model.Id;
+  source.PrefabId=model.Id;source.ObjectRevision=model.Revision;
   return model;
  }
  internal int Propagate(Prefab template,Item origin){

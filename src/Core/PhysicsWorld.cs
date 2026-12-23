@@ -36,15 +36,19 @@ internal sealed class PhysicsWorld {
   }
  }
  internal void BeforeMotion(){
-  actors.Clear();int index=0;
+  int index=0;
   foreach(var item in run){
    if(!item.ActiveInHierarchy)continue;
    SimBody b;
-   if(!physics.TryGetValue(item,out b)){
+   if(index<actors.Count&&actors[index].Item==item)b=actors[index];
+   else if(!physics.TryGetValue(item,out b)){
     b=new SimBody{Item=item,X=item.X,Y=item.Y};physics.Add(item,b);
    }
-   b.Sync();b.Index=index++;actors.Add(b);
+   b.Sync();b.Index=index;
+   if(index==actors.Count)actors.Add(b);else actors[index]=b;
+   index++;
   }
+  if(index<actors.Count)actors.RemoveRange(index,actors.Count-index);
  }
  static double SafeNumber(double v){
   if(double.IsNaN(v)||double.IsInfinity(v))throw new ArithmeticException("Invalid speed or offset.");
@@ -109,9 +113,10 @@ internal sealed class PhysicsWorld {
     var shape=entity.Shape;double normalX=pair.Value.X,normalY=pair.Value.Y;
     if(key.Plane!=null){
      var cell=key.Plane.Get(key.X,key.Y);
-     if(cell==null||!cell.Solid||!key.A.Collidable||key.A.IsTrigger||key.A.Body.IgnoreTiles)continue;
-     var tile=Shape2.Tile(key.Plane,cell);
-     if(Math.Abs(shape.Relative(tile).Distance(out normalX,out normalY))>.00001)continue;
+     if(cell==null||!cell.Solid&&cell.Edges==0||!key.A.Collidable||key.A.IsTrigger||key.A.Body.IgnoreTiles)continue;
+     bool near=false;
+     for(int piece=0;piece<5&&!near;piece++)if(cell.Blocks(piece)){double px,py;if(Math.Abs(shape.Relative(Shape2.Tile(key.Plane,cell,piece)).Distance(out px,out py))<=.00001){near=true;normalX=px;normalY=py;}}
+     if(!near)continue;
     }else{
      if(!key.A.Body.ClampCollider)continue;
      double distance=key.X==1?shape.X-shape.ExtentX:key.X==-1?W-shape.X-shape.ExtentX:key.Y==1?shape.Y-shape.ExtentY:H-shape.Y-shape.ExtentY;
@@ -157,9 +162,11 @@ internal sealed class PhysicsWorld {
   body.VelocityX+=(float)(impulse*nx);body.VelocityY+=(float)(impulse*ny);
  }
  void Boundary(SimBody a){
-  var item=a.Item;var body=item.Body;var s=a.Shape;
+  if(current.InfiniteWorld)return;
+  var item=a.Item;var body=item.Body;
   double x0=0,y0=0,x1=W,y1=H;
   if(body.ClampCollider){
+   var s=a.Shape;
    x0=s.ExtentX-item.OffsetX;y0=s.ExtentY-item.OffsetY;
    x1=W-s.ExtentX-item.OffsetX;y1=H-s.ExtentY-item.OffsetY;
    if(x1<x0)x0=x1=W*.5-item.OffsetX;
@@ -195,10 +202,12 @@ internal sealed class PhysicsWorld {
     var blocks=plane.Area((float)(shape.X-shape.ExtentX+Math.Min(0,dx)),(float)(shape.Y-shape.ExtentY+Math.Min(0,dy)),
      (float)(shape.X+shape.ExtentX+Math.Max(0,dx)),(float)(shape.Y+shape.ExtentY+Math.Max(0,dy)));
     foreach(var cell in blocks){
-     if(!cell.Solid)continue;
-     physicsChecks++;
-     var candidate=shape.Sweep(Shape2.Tile(plane,cell),dx,dy);
-     if(candidate.Time<best.Time){best=candidate;other=null;map=plane;tx=cell.X;ty=cell.Y;}
+     if(!cell.Solid&&cell.Edges==0)continue;
+     for(int piece=0;piece<5;piece++){
+      if(!cell.Blocks(piece))continue;physicsChecks++;
+      var candidate=shape.Sweep(Shape2.Tile(plane,cell,piece),dx,dy);
+      if(candidate.Time<best.Time){best=candidate;other=null;map=plane;tx=cell.X;ty=cell.Y;}
+     }
     }
    }
    if(!best.Valid){a.X+=dx;a.Y+=dy;break;}
@@ -236,19 +245,30 @@ internal sealed class PhysicsWorld {
  }
  internal void ResolveMotion(float dt){
   physicsChecks=0;AdvanceVelocity(dt);
-  spatial.Clear();
+  bool needsSolids=false,needsTriggers=false;
   foreach(var a in actors){
    var o=a.Item;
    o.Body.HitWall=o.Body.Grounded=false;
    a.TravelX=SafeNumber((double)o.X-a.FromX+a.TravelX);
    a.TravelY=SafeNumber((double)o.Y-a.FromY+a.TravelY);
-   if(o.Collidable&&!o.IsTrigger)spatial.Add(a,a.Before,a.TravelX,a.TravelY);
+   if(o.Collidable){
+    if(o.IsTrigger)needsTriggers=true;
+    else if(a.TravelX!=0||a.TravelY!=0||o.Body.Mode==Asteria.BodyMode.Dynamic)needsSolids=true;
+   }
+  }
+  // A stationary manual collider can still be hit by any moving body.
+  if(needsSolids){
+   spatial.Clear();
+   foreach(var a in actors)if(a.Item.Collidable&&!a.Item.IsTrigger)spatial.Add(a,a.Before,a.TravelX,a.TravelY);
   }
   foreach(var a in actors){
+   if(a.TravelX==0&&a.TravelY==0&&a.Item.Parent==null&&a.Item.Body.Mode!=Asteria.BodyMode.Dynamic&&
+      (current.InfiniteWorld||(!a.Item.Body.ClampCollider&&a.X>=0&&a.Y>=0&&a.X<=W&&a.Y<=H)))continue;
    SweepMotion(a);
    a.Item.X=(int)Math.Round(a.X);a.Item.Y=(int)Math.Round(a.Y);
   }
-  DetectTriggers();FinishContacts();
+  if(needsTriggers)DetectTriggers();
+  FinishContacts();
 
  }
 }

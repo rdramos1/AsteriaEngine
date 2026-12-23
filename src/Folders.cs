@@ -10,8 +10,8 @@ partial class Studio {
  bool conflictShown;
  void InitFolders(){
   folderTimer.Tick+=(s,e)=>{
-   if(folder==null||moving!=null||run!=null||busy||drag||origin!=null||rotating||!Enabled||Application.OpenForms.Count>1||inputs.Any(i=>i.Focused))return;
-   try{RefreshExternal();}catch(Exception ex){if(!conflictShown)Message(Ui.T("External reload failed")+" • "+ex.GetBaseException().Message);conflictShown=true;}
+   if(folder==null||gitBusy||moving!=null||run!=null||busy||drag||origin!=null||rotating||!Enabled||Application.OpenForms.Count>1||inputs.Any(i=>i.Focused))return;
+   try{SyncFolder(false);RefreshExternal();}catch(Exception ex){if(!conflictShown)Message(Ui.T("External reload failed")+" • "+ex.GetBaseException().Message);conflictShown=true;}
   };
   if(!testing&&bundle==null)folderTimer.Start();
   FormClosed+=(s,e)=>folderTimer.Dispose();
@@ -20,13 +20,15 @@ partial class Studio {
   string full=Path.GetFullPath(file);
   if(!String.Equals(Path.GetExtension(full),".ely",StringComparison.OrdinalIgnoreCase))throw new InvalidDataException("Expected an .ely project.");
   OpenDocument(full);
-  if(p.SceneBrushes.Count>0){ShowBrushes(true);Message(Ui.T("Click a brush to paint. Right-click erases. Esc stops."));}
  }
  void OpenDocument(string file){
   Project next;FolderProject storage=null;
   if(FolderProject.IsFolder(file))storage=FolderProject.Open(file,out next);
   else next=Project.Load(file);
   SetProject(next,file);folder=storage;conflictShown=false;
+  if(folder!=null&&folder.Notes.Count>0){TellFiles(folder.Notes);folder.Notes.Clear();}
+  if(folder!=null&&!folder.UsesLibraryPaths&&!testing&&bundle==null)OrganizeFolders(true);
+  gitBehind=0;gitWait=3;gitStale=true;ShowGit();if(IsHandleCreated&&!testing)BeginInvoke(new Action(OfferUpdate));
  }
  void SaveFolderCopy(){
   using(var dialog=new FolderBrowserDialog{Description=Ui.T("Choose a new folder or an empty folder"),ShowNewFolderButton=true}){
@@ -34,7 +36,7 @@ partial class Studio {
    string name=new DirectoryInfo(dialog.SelectedPath).Name;
    FlushEdit();
    folder=FolderProject.Create(Path.Combine(dialog.SelectedPath,name+".ely"),p);
-   path=folder.FileName;diskVersion=VersionOf(path);dirty=false;history.Clean();queued=null;conflictShown=false;
+   path=folder.FileName;RememberProject(path);diskVersion=VersionOf(path);dirty=false;history.Clean();queued=null;conflictShown=false;
    if(recovery!=null)recovery.Discard();
    Caption();ShowHistory();Message(Ui.T("Project saved to ")+path);
   }
@@ -59,7 +61,7 @@ partial class Studio {
   var original=Path.Combine(dir,"original.ely");project.Save(original);var version=VersionOf(original);
   string root=Path.Combine(dir,"FolderGame"),file=Path.Combine(root,"FolderGame.ely");
   FolderProject.Create(file,project);
-  Expect(new FileInfo(file).Length<256&&File.Exists(Path.Combine(root,".gitignore"))&&Directory.GetFiles(Path.Combine(root,"Assets","Animations"),"*.xml",SearchOption.AllDirectories).Length==1,"Compact manifest, animation and Git rules");
+  Expect(new FileInfo(file).Length<256&&File.Exists(Path.Combine(root,".gitignore"))&&Directory.GetFiles(Path.Combine(root,"Settings","Animations"),"*.xml",SearchOption.AllDirectories).Length==1,"Compact manifest, animation and Git rules");
   var settings=Path.Combine(root,"Settings","Project.xml");
   var doc=new XmlDocument{XmlResolver=null};doc.Load(settings);
   var assets=doc.DocumentElement["Assets"];assets.PrependChild(assets.LastChild);doc.Save(settings);
@@ -67,12 +69,12 @@ partial class Studio {
   Expect(p.Assets[scene.Items.Last().Art].ResourceId==project.Assets[boat.Art].ResourceId&&p.Prefabs[0].Id==prefab.Id&&p.Palette.Count==1&&scene.Items.Last().Clips.Count==1,"Reordered assets resolve by ID across folder round trip");
   var script=Directory.GetFiles(root,"*.cs",SearchOption.AllDirectories).Single();
   File.AppendAllText(script,"\n// external");
-  RefreshExternal();
+  SyncFolder(false);RefreshExternal();
   Expect(p.Sources[0].Text.EndsWith("// external")&&p.Sources[0].Id==project.Sources[0].Id,"External script refresh keeps stable ID");
-  scene.Name="Local";Changed();File.AppendAllText(script,"\n// concurrent");
-  RefreshExternal();bool blocked=false;
+  scene.Name="Local";p.Sources[0].Text+="\n// here";Changed();File.AppendAllText(script,"\n// concurrent");
+  SyncFolder(false);RefreshExternal();bool blocked=false;
   try{ManualSave(file);}catch(IOException){blocked=true;}
-  Expect(blocked&&scene.Name=="Local"&&File.ReadAllText(script).EndsWith("// concurrent")&&VersionOf(original)==version,"Concurrent edit blocked, external and original data intact");
+  Expect(blocked&&scene.Name=="Local"&&p.Sources[0].Text.EndsWith("// here")&&File.ReadAllText(script).EndsWith("// concurrent")&&VersionOf(original)==version,"Concurrent edit blocked, external and original data intact");
   OpenDocument(file);scene.Name="Updated";Changed();ManualSave(file);
   var copy=Project.Load(file);
   Expect(copy.Scenes[0].Name=="Updated"&&copy.Sources[0].Text.EndsWith("// concurrent"),"Folder save and runtime reload");

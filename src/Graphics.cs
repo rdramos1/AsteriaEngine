@@ -5,20 +5,6 @@ using System.Windows.Forms;
 using Asteria;
 
 partial class Studio {
- void EditGraphics(){
-  var draft=scene.Graphics.Copy();
-  using(var d=Config(Ui.T("Graphics and materials"),488)){
-   var properties=Put(d,new PropertyGrid{SelectedObject=draft,ToolbarVisible=false,HelpVisible=false},12,10,345,307);
-   Put(d,new Label{Text=Ui.T("Sprite tint (#RRGGBB)")},12,329,190,28);
-   var tint=Put(d,new TextBox{Text=pick==null?"":pick.Material,Enabled=pick!=null},210,329,146,28);
-   Put(d,new Label{Text=drawing.Backend},12,368,342,50);
-   Btn(d,Ui.T("Apply"),196,430,156,()=>{
-    if(pick!=null){if(tint.Text.StartsWith("#"))ColorTranslator.FromHtml(tint.Text);pick.Material=tint.Text;}
-    scene.Graphics=draft;Changed();d.Close();
-   },true);
-   d.ShowDialog(this);
-  }
- }
  int CheckGpu(string dir){
   var sample=Project.ClassicFixture();var level=sample.Scenes[0];
   level.Graphics.OpenGL=true;
@@ -30,6 +16,18 @@ partial class Studio {
    if(!game.Backend.StartsWith("OpenGL"))return 74;
    var pixel=image.GetPixel(40,35);
    Evidence(pixel.ToString());Expect(pixel.B>pixel.R&&game.DrawCalls<level.Items.Count,"GPU texture pixel and adjacent sprite batching");
+   var mover=game.Find(level.Items[0].Name);
+   if(mover==null)throw new InvalidOperationException("No GPU fixture");
+   int savedX=mover.X,savedY=mover.Y;
+   mover.SetWorld(515,313);mover.Rotation=27;mover.Opacity=55;game.Draw(g,image.Size);
+   using(var partialImage=new Bitmap(image)){
+    game.GraphicsOptions.Shader="return color; ";game.Draw(g,image.Size);
+    bool matches=true;
+    for(int y=0;y<540;y++)for(int x=0;x<960;x++)
+     if(partialImage.GetPixel(x,y)!=image.GetPixel(x,y)){matches=false;break;}
+    Expect(matches,"Partial transfer matches full readback after rotation, movement and opacity");
+   }
+   mover.SetWorld(savedX,savedY);mover.Rotation=0;mover.Opacity=100;
    game.GraphicsOptions.Shader="return vec4(color.a,0.0,0.0,color.a);";game.Draw(g,image.Size);
    Expect(image.GetPixel(40,35).R>240&&image.GetPixel(40,35).B<10,"Custom GLSL changes GPU output");
    game.GraphicsOptions.Exposure=.5f;game.Draw(g,image.Size);

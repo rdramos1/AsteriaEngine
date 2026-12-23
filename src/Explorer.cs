@@ -10,6 +10,9 @@ partial class Studio {
   objects.ContextMenuStrip=menu;
   objects.MouseDown+=(s,e)=>{if(e.Button==MouseButtons.Right)objects.SelectedIndex=objects.IndexFromPoint(e.Location);};
   objects.KeyDown+=(s,e)=>{if(e.KeyCode==Keys.F2){e.Handled=true;Safe(EditSprite);}};
+  Command(menu,Ui.T("Save as object…"),()=>SaveHierarchyObject(objects.SelectedItem as Item),"",()=>objects.SelectedItem is Item&&run==null&&bundle==null);
+  Command(menu,BF("Show in Objects panel","Mostrar na aba Objetos"),()=>RevealObject(Linked),"",()=>Linked!=null&&run==null);
+  Command(menu,BF("Select all with this ID","Selecionar todos com este ID"),()=>SelectSameId(pick.PrefabId),"",()=>Linked!=null&&run==null);
   Command(menu,Ui.T("Rename or replace sprite…"),EditSprite,"F2",()=>pick!=null&&run==null);
   Command(menu,Ui.T("Create or edit canvas…"),EditCanvas,"",()=>run==null);
   Command(menu,Ui.T("Hierarchy and groups"),EditHierarchy,"",()=>pick!=null&&run==null);
@@ -35,15 +38,11 @@ partial class Studio {
   if(string.IsNullOrWhiteSpace(name)||asset==null||asset.Audio||!p.Assets.Contains(asset))return;
   pick.Name=name.Trim();pick.Art=p.Assets.IndexOf(asset);RefreshScene(pick);Changed();
  }
- void AddHierarchy(){
-  if(scene.Canvas.Created||scene.Canvas.Widgets.Count>0){
-   objects.Items.Add(scene.Canvas);
-   foreach(var widget in scene.Canvas.Widgets)objects.Items.Add(widget);
-  }
-  foreach(var o in scene.Items.Where(o=>o.Parent==null).OrderByDescending(o=>o.Layer))AddBranch(o);
- }
+ void AddHierarchy(){PopulateTree();}
  void AddBranch(Item obj){
-  objects.Items.Add(obj);
+  if(filtering&&!matches.Contains(obj))return;
+  treeRows.Add(obj);if(children.ContainsKey(obj))parentsInTree.Add(obj);
+  if(!filtering&&folded.Contains(BranchId(obj)))return;
   if(children.ContainsKey(obj))foreach(var child in children[obj])AddBranch(child);
  }
  System.Collections.Generic.Dictionary<Item,Item[]> children;

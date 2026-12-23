@@ -20,33 +20,50 @@ partial class Studio {
  Projection Viewport(){
   bool game=run!=null;
   RectangleF window=game&&gameCamera!=null?gameCamera.Bounds:new RectangleF(0,0,W,H);
-  return new Projection(view.ClientSize,window,game?1:editorZoom,game?PointF.Empty:pan,game?4:36,game);
+  return new Projection(view.ClientSize,window,game?1:editorZoom,game?PointF.Empty:pan,game?4:36,game,!game&&scene.InfiniteWorld);
  }
  void ResetView(){
   editorZoom=1;pan=PointF.Empty;panning=false;
-  if(p!=null){Dimensions();view.Invalidate();}
+  if(p!=null){
+   if(scene.InfiniteWorld){
+    var camera=new Asteria.Camera2D(scene,scene.Camera.Resolve(scene.Items));
+    pan=new PointF(camera.X-W/2f,camera.Y-H/2f);
+   }
+   Dimensions();ScheduleRows();view.Invalidate();
+  }
  }
  void ZoomAt(Point cursor,float steps){
   if(run!=null||p==null||drag||rotating||origin!=null||ContinuousEdit)return;
   var before=Viewport().World(cursor);
-  editorZoom=Math.Max(.25f,Math.Min(96,editorZoom*(float)Math.Pow(1.2,steps)));
+  editorZoom=EditorScale(editorZoom*(float)Math.Pow(1.2,steps));
   var after=Viewport().World(cursor);
   pan.X+=before.X-after.X;pan.Y+=before.Y-after.Y;
-  LimitPan();Dimensions();view.Invalidate();
+  LimitPan();Dimensions();ScheduleRows();view.Invalidate();
  }
- void LimitPan(){pan.X=Math.Max(-W*.5f,Math.Min(W*.5f,pan.X));pan.Y=Math.Max(-H*.5f,Math.Min(H*.5f,pan.Y));}
+ void LimitPan(){if(scene.InfiniteWorld){const int edge=Asteria.Camera2D.PrecisionLimit;pan.X=Math.Max(-edge-W*.5f,Math.Min(edge-W*.5f,pan.X));pan.Y=Math.Max(-edge-H*.5f,Math.Min(edge-H*.5f,pan.Y));return;}pan.X=Math.Max(-W*.5f,Math.Min(W*.5f,pan.X));pan.Y=Math.Max(-H*.5f,Math.Min(H*.5f,pan.Y));}
+ float EditorScale(float factor){return scene.InfiniteWorld?Math.Max(1f/32,Math.Min(128,factor)):Math.Max(.25f,Math.Min(96,factor));}
+ void ConfigurePlayer(){
+  if(pick==null||run!=null)return;
+  FlushEdit();BeginBatch(Ui.T("Keyboard and follow selection"));
+  try{
+   pick.KeyboardControl=true;pick.CameraTarget=true;
+   scene.Camera.FollowPlayer=true;scene.Camera.TargetId=pick.Id;
+   Changed();FrameSelection();
+   Message(BF("F5 • Move with WASD or arrows (default actions)","F5 • Mova com WASD ou setas (ações padrão)"));
+  }finally{EndBatch();}
+ }
  void FrameSelection(){
   if(pick==null||run!=null){ResetView();return;}
   pan=new PointF(pick.X-W/2f,pick.Y-H/2f);
   editorZoom=1;
   float fit=Zoom;
   float desired=Math.Min(view.Width*.52f/Math.Max(1,pick.Width),view.Height*.52f/Math.Max(1,pick.Height));
-  editorZoom=Math.Min(96,Math.Max(.25f,desired/fit));LimitPan();Dimensions();view.Invalidate();
+  editorZoom=EditorScale(desired/fit);LimitPan();Dimensions();ScheduleRows();view.Invalidate();
  }
  void SetupCamera(){
-  view.MouseWheel+=(s,e)=>ZoomAt(e.Location,e.Delta/120f);
+  view.MouseWheel+=(s,e)=>BrushWheel(e.Location,e.Delta,ModifierKeys);
   view.MouseEnter+=(s,e)=>{
-   if(run==null&&ContainsFocus&&!inputs.Any(t=>t.Focused)&&!assetFilter.Focused&&
+   if(run==null&&ContainsFocus&&!inputs.Any(t=>t.Focused)&&!assetFilter.Focused&&!sceneSearch.Focused&&
     !scenes.DroppedDown&&!options.DroppedDown&&!sound.DroppedDown)
     view.Focus();
   };
@@ -71,7 +88,7 @@ partial class Studio {
   if(e.Button!=MouseButtons.Middle){panning=false;return false;}
   pan.X=oldPan.X-(e.X-panOrigin.X)/Zoom;
   pan.Y=oldPan.Y-(e.Y-panOrigin.Y)/Zoom;
-  LimitPan();view.Invalidate();return true;
+  LimitPan();ScheduleRows();view.Invalidate();return true;
  }
 
  void LayersDialog(){
@@ -86,11 +103,12 @@ partial class Studio {
    var alpha=NumberBox(d,Ui.T("Opacity (%)"),186,100,0,100);
    var px=NumberBox(d,Ui.T("Parallax X (%)"),227,100,-400,400);
    var py=NumberBox(d,Ui.T("Parallax Y (%)"),268,100,-400,400);
+   var sorting=Put(d,new CheckBox{Text=Ui.T("Y sorting • base or pivot")},16,342,327,25);
    var assign=Put(d,new CheckBox{Text=Ui.T("Move selection to this layer"),Enabled=pick!=null},16,313,327,25);
-   Put(d,new Label{Text=Ui.T("Choose an existing number or enter a new one to create a layer. 100% follows the world. 0% stays on screen. Parallax applies in play mode.")},16,350,338,75).ForeColor=dim;
+   Put(d,new Label{Text=Ui.T("Choose an existing number or enter a new one to create a layer. 100% follows the world. 0% stays on screen. Parallax applies in play mode.")},16,371,338,64).ForeColor=dim;
    chooser.SelectedIndexChanged+=(s,e)=>{
     var l=(Layer2D)chooser.SelectedItem;
-    index.Value=l.Number;name.Text=l.Name;show.Checked=l.Visible;locked.Checked=l.Locked;
+    index.Value=l.Number;name.Text=l.Name;show.Checked=l.Visible;locked.Checked=l.Locked;sorting.Checked=l.YSorting;
     alpha.Value=l.Opacity;px.Value=l.ParallaxX;py.Value=l.ParallaxY;
    };
    chooser.SelectedIndex=Math.Max(0,chooser.Items.Cast<Layer2D>().ToList().FindIndex(a=>a.Number==(pick==null?0:pick.Layer)));
@@ -101,7 +119,7 @@ partial class Studio {
     var layer=scene.Layer((int)index.Value);
     if(layer==null){layer=new Layer2D{Number=(int)index.Value};scene.Layers.Add(layer);}
     layer.Name=name.Text.Trim();layer.Opacity=(int)alpha.Value;layer.ParallaxX=(int)px.Value;layer.ParallaxY=(int)py.Value;
-    layer.Visible=show.Checked;layer.Locked=locked.Checked;
+    layer.Visible=show.Checked;layer.Locked=locked.Checked;layer.YSorting=sorting.Checked;
     if(assign.Checked&&pick!=null)pick.Layer=layer.Number;
     RefreshScene(pick);Changed();d.Close();
    },true);
@@ -110,6 +128,7 @@ partial class Studio {
  }
  void SetupWorldCommands(ContextMenuStrip world){
   Command(world,Ui.T("Game camera…"),CameraDialog);
+  Command(world,Ui.T("Keyboard and follow selection"),ConfigurePlayer,"",()=>pick!=null&&run==null);
   Command(world,Ui.T("Gravity…"),EditGravity);
   Command(world,Ui.T("Selected rigid body…"),EditBody);
   var preview=Command(world,Ui.T("Show camera frame"),()=>{previewCamera=!previewCamera;Changed();});
@@ -125,6 +144,7 @@ partial class Studio {
  }
  readonly SceneRenderer drawing=new SceneRenderer();
  void SyncRender(){
+  if(drawing.p!=p) drawing.ClearPreviews();
   drawing.current=current;drawing.run=run;drawing.p=p;drawing.mediaById=mediaById;
   drawing.cameraMiniature=cameraMiniature;
  }
@@ -140,13 +160,34 @@ partial class Studio {
   g.TranslateTransform(projection.HalfX,projection.HalfY);
   g.ScaleTransform(projection.K,projection.K);
   g.TranslateTransform(-projection.Cx,-projection.Cy);
-  var clipped=RectangleF.Intersect(new RectangleF(0,0,W,H),projection.Clip);
-  g.SetClip(clipped);g.FillRectangle(Brushes.DarkSlateGray,0,0,W,H);
+  var clipped=current.InfiniteWorld?projection.Clip:RectangleF.Intersect(new RectangleF(0,0,W,H),projection.Clip);
+  g.SetClip(clipped);g.FillRectangle(Brushes.DarkSlateGray,clipped);
   g.SmoothingMode=SmoothingMode.AntiAlias;
   if(run!=null&&current.Camera.PixelArt){g.InterpolationMode=InterpolationMode.NearestNeighbor;g.PixelOffsetMode=PixelOffsetMode.Half;}
   drawnCount=culledCount=0;
   RenderLayers(g,projection);
-
+  if(run==null&&scene.InfiniteWorld)DrawPrecisionEdge(g,projection);
+ }
+ void DrawPrecisionEdge(Graphics g,Projection v){
+  const int edge=Asteria.Camera2D.PrecisionLimit;
+  float margin=60/v.K;
+  if(v.Clip.Left> -edge+margin&&v.Clip.Right<edge-margin&&v.Clip.Top> -edge+margin&&v.Clip.Bottom<edge-margin)return;
+  var state=g.Save();
+  try{
+   g.ResetTransform();g.ResetClip();
+   using(var line=new Pen(Color.Coral,2){DashStyle=DashStyle.Dash})
+   using(var bg=new SolidBrush(Color.FromArgb(235,30,23,30))){
+    int row=0;
+    foreach(int sign in new[]{-1,1})foreach(bool axisX in new[]{true,false}){
+     var screen=v.Screen(new PointF(sign*edge,sign*edge));float at=axisX?screen.X:screen.Y;
+     if(at< -60||at>(axisX?view.Width:view.Height)+60)continue;
+     if(axisX)g.DrawLine(line,at,0,at,view.Height);else g.DrawLine(line,0,at,view.Width,at);
+     string text=BF("Precision limit","Limite de precisão")+"  "+(axisX?"X":"Y")+" = "+(sign*edge)+BF("  •  Edit inside this line","  •  Edite dentro desta linha");
+     var box=new Rectangle(8,8+row++*30,Math.Max(1,Math.Min(445,view.Width-16)),28);
+     g.FillRectangle(bg,box);g.DrawString(text,Font,Brushes.Coral,box.X+5,box.Y+5);
+    }
+   }
+  }finally{g.Restore(state);}
  }
 }
 partial class Studio {

@@ -29,10 +29,12 @@ partial class Studio {
   input.BackColor=ink;return input;
  }
  Form Config(string title,int h){
-  return new CaptureForm{Text="Astéria @VERSION@  /  "+title,Icon=Icon,ClientSize=new Size(370,h),StartPosition=FormStartPosition.CenterParent,BackColor=panel,ForeColor=Color.White,Font=Font,FormBorderStyle=FormBorderStyle.FixedDialog,MaximizeBox=false,MinimizeBox=false};
+  var dialog=new CaptureForm{Text="Astéria @VERSION@  /  "+title,Icon=Icon,ClientSize=new Size(370,h),StartPosition=FormStartPosition.CenterParent,BackColor=panel,ForeColor=Color.White,Font=Font,FormBorderStyle=FormBorderStyle.FixedDialog,MaximizeBox=false,MinimizeBox=false};
+  if(!testing)dialog.Load+=delegate{DarkBars(dialog);};return dialog;
  }
- void EditBox(){
-  if(pick==null)return;
+ void EditBox(){EditBoxFor(pick);}
+ bool EditBoxFor(Item pick){
+  bool applied=false;if(pick==null)return false;
   using(var f=Config(Ui.T("Collider • ")+pick.Name,338)){
    var active=Put(f,new CheckBox{Text=Ui.T("Collidable"),Checked=pick.Collidable},16,10,135,30);
    var trigger=Put(f,new CheckBox{Text=Ui.T("Trigger (non-blocking)"),Checked=pick.IsTrigger},156,10,198,30);
@@ -45,31 +47,50 @@ partial class Studio {
    f.AcceptButton=Btn(f,Ui.T("Apply"),225,287,125,()=>{
     pick.Collidable=active.Checked;pick.IsTrigger=trigger.Checked;
     pick.ColliderWidth=(int)w.Value;pick.ColliderHeight=(int)h.Value;pick.OffsetX=(int)x.Value;pick.OffsetY=(int)y.Value;
-    Sync();Changed();f.Close();
+    if(pick==this.pick){Sync();Changed();}applied=true;f.Close();
    },true);
    f.ShowDialog(this);
   }
+  return applied;
  }
+ bool InWorld(Point pt){return scene.InfiniteWorld?Math.Abs((long)pt.X)<=8388608&&Math.Abs((long)pt.Y)<=8388608:pt.X>=0&&pt.Y>=0&&pt.X<W&&pt.Y<H;}
+ Point InsertionPoint(){return scene.InfiniteWorld?Point.Round(Viewport().World(new Point(view.Width/2,view.Height/2))):new Point(W/2,H/2);}
  bool Configure(Scene target,bool fresh){
-  using(var f=Config(Ui.T("Scene setup"),234)){
+  using(var f=Config(Ui.T("Scene setup"),426)){
    Title(f,Ui.T("Name"),16,12,78);
    var name=Put(f,new TextBox{Text=target.Name},95,14,255,27);name.BackColor=ink;
    var width=NumberBox(f,Ui.T("Width in pixels"),58,target.Width,128,8192);
    var height=NumberBox(f,Ui.T("Height in pixels"),98,target.Height,128,8192);
-   Title(f,Ui.T("128 to 8192 px per axis"),16,140,330).ForeColor=dim;
-   f.AcceptButton=Btn(f,Ui.T("Apply"),226,184,124,()=>{
+   var mode=Put(f,new ComboBox{DropDownStyle=ComboBoxStyle.DropDownList},16,140,334,28);
+   mode.Items.AddRange(new object[]{BF("Fixed Size","Tamanho fixo"),BF("Infinite World","Mundo infinito")});
+   var tilePx=NumberBox(f,BF("Tile size (px)","Bloco (px)"),180,target.TileSize,4,1024);
+   var count=NumberBox(f,BF("Chunk side (tiles)","Região (blocos)"),220,target.ChunkTiles,4,256);
+   var active=NumberBox(f,BF("Active radius","Raio ativo"),260,target.ActiveRadius,1,8);
+   var preload=NumberBox(f,BF("Preload radius","Pré-carregamento"),300,target.PreloadRadius,1,12);
+   var hint=Title(f,"",16,340,334);
+   mode.SelectedIndexChanged+=delegate{
+    bool infinite=mode.SelectedIndex==1;
+    tilePx.Enabled=count.Enabled=active.Enabled=preload.Enabled=infinite;
+    hint.Text=infinite?BF("Camera defaults to 960 × 540.","Câmera padrão de 960 × 540."):Ui.T("128 to 8192 px per axis");
+   };
+   mode.SelectedIndex=target.InfiniteWorld?1:0;
+   f.AcceptButton=Btn(f,Ui.T("Apply"),226,378,124,()=>{
     string text=name.Text.Trim();
     if(text==""||(!fresh&&p.Scenes.Any(sc=>sc!=target&&string.Equals(sc.Name,text,StringComparison.OrdinalIgnoreCase))))throw new Exception(Ui.T("Choose a unique scene name."));
+    bool infinite=mode.SelectedIndex==1;
+    if(infinite&&preload.Value<active.Value)throw new Exception(BF("Preload must cover the active radius.","O pré-carregamento deve cobrir o raio ativo."));
+    if(target.InfiniteWorld&&!infinite&&(target.Items.Any(o=>o.X<0||o.Y<0||o.X>width.Value||o.Y>height.Value)||target.Maps.Any(m=>m.Cells.Any(c=>c.X<0||c.Y<0||c.X*m.Size>=width.Value||c.Y*m.Size>=height.Value))))throw new Exception(BF("Content outside fixed bounds.","Há conteúdo fora dos limites fixos."));
+    target.InfiniteWorld=infinite;target.TileSize=(int)tilePx.Value;target.ChunkTiles=(int)count.Value;target.ActiveRadius=(int)active.Value;target.PreloadRadius=(int)preload.Value;
     target.Name=text;target.Width=(int)width.Value;target.Height=(int)height.Value;
-    target.Camera.Fit(target.Width,target.Height);
-    foreach(var o in target.Items){o.X=Math.Max(0,Math.Min(o.X,target.Width));o.Y=Math.Max(0,Math.Min(o.Y,target.Height));}
+    target.Camera.Fit(target.Width,target.Height,infinite);
+    if(!infinite)foreach(var o in target.Items){o.X=Math.Max(0,Math.Min(o.X,target.Width));o.Y=Math.Max(0,Math.Min(o.Y,target.Height));}
     f.DialogResult=DialogResult.OK;
    },true);
-   return f.ShowDialog(this)==DialogResult.OK;
+   PrepareTestDialog(f);return f.ShowDialog(this)==DialogResult.OK;
   }
  }
  void Dimensions(){
-  scaleInfo.Text=W+" × "+H+"   "+Math.Round(Zoom*100)+"%";
+  scaleInfo.Text=(current.InfiniteWorld?"∞":W+" × "+H)+"   "+Math.Round(Zoom*100)+"%";
   hints.SetToolTip(scenes,current.Name+" • "+W+" × "+H);
  }
  Point RotationPoint(){
@@ -104,14 +125,21 @@ partial class Studio {
   pending=p.Scenes.FirstOrDefault(s=>string.Equals(s.Name,name,StringComparison.OrdinalIgnoreCase));
   return pending!=null;
  }
+ WorldChunks chunks;
  void EnterScene(Scene target){
   if(gameCanvas!=null)gameCanvas.Dispose();gameCanvas=target.Canvas.Copy();drawing.Options=target.Graphics.Copy();
   running=target;pending=null;hud=new Asteria.Hud2D();
-  run=target.Items.Select(o=>o.Copy()).ToList();Item.BindHierarchy(run);
+  run=new List<Item>();
+  chunks=target.InfiniteWorld?new WorldChunks(target,run,i=>false):null;
+  if(chunks==null)run.AddRange(target.Items.Select(o=>o.Copy()));else running=chunks.window;
+  Item.BindHierarchy(run);
   player=run.FirstOrDefault(o=>o.IsPlayer);
+  // Preserve the legacy controller's movement per tick.
+  timer.Interval=run.Any(o=>o.KeyboardControl||o.Legacy("Player"))?16:8;
   goals.Clear();removed.Clear();score=completed=0;total=run.Count(o=>o.Legacy("Pickup"));result="";
   gameCamera=new Asteria.Camera2D(target,target.Camera.Resolve(run));
-  foreach(var o in run)if(!String.IsNullOrEmpty(o.DefaultClip))o.PlayAnimation(o.DefaultClip);
+  if(chunks!=null)chunks.Update(gameCamera,simulation);
+  foreach(var o in run)o.StartDefaultAnimation();
   PhysicsReset();Dimensions();StartScripts();PhysicsBind();gameCamera.Snap();
   foreach(var music in run.Where(o=>o.Sound>=0&&(o.PlayAtStart||o.Legacy("Scenery")||o.Legacy("Player"))))Safe(()=>PlayItem(music));
   Message(Ui.T("PLAY    •    ")+target.Name+"    •    "+W+" × "+H+Ui.T("    •    Esc returns to the editor"));
@@ -124,14 +152,15 @@ partial class Studio {
  }
  bool Touch(Item a,Item b){return Shape2.Of(a,a.X,a.Y).Overlaps(Shape2.Of(b,b.X,b.Y),-.00001);}
  void Motion(float dt){
-  hud.Tick(dt);AcceptObjects();BeforeMotion();
+  hud.Tick(dt);AcceptObjects();if(chunks!=null)chunks.Update(gameCamera,simulation);BeforeMotion();
   Frame(dt);TickAnimations(dt);
-  foreach(var controlled in run.Where(o=>o.KeyboardControl||o.Legacy("Player")&&o==player&&o.Components.Count==0)){
+  foreach(var controlled in run){
+   if(!(controlled.KeyboardControl||controlled==player&&controlled.Legacy("Player")&&controlled.Components.Count==0)||!controlled.ActiveInHierarchy)continue;
    controlled.X+=4*input.Axis("Left","Right");
    controlled.Y+=4*input.Axis("Up","Down");
   }
   ResolveMotion(dt);DispatchEvents();
-  if(gameCamera!=null)gameCamera.Tick(dt);
+  if(gameCamera!=null){gameCamera.Tick(dt);if(chunks!=null)chunks.Update(gameCamera,simulation);}
  }
 }
 

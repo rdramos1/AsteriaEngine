@@ -8,6 +8,9 @@ namespace Asteria {
  // The caller owns the project. The SDK never compiles .ely script text.
  public sealed partial class Game2D : IDisposable {
   readonly Project project;
+  WorldChunks chunks;
+  public int ActiveChunks{get{return chunks==null?0:chunks.Active;}}
+  public int ResidentChunks{get{return chunks==null?0:chunks.Resident;}}
   readonly PhysicsWorld world=new PhysicsWorld();
   readonly List<Item> items=new List<Item>(), pending=new List<Item>();
   readonly HashSet<Item> removed=new HashSet<Item>(), goals=new HashSet<Item>();
@@ -58,13 +61,13 @@ namespace Asteria {
    return true;
   }
   void Bind(Item obj){
-   if(!String.IsNullOrEmpty(obj.DefaultClip))obj.PlayAnimation(obj.DefaultClip);
+   obj.StartDefaultAnimation();
    List<Func<Behaviour>> group;if(!factories.TryGetValue(obj.Name,out group))return;
    foreach(var factory in group){
     var b=factory();
     if(b==null||b.Self!=null)throw new InvalidOperationException("The factory must create a new instance.");
     b.entities=()=>items;b.GraphicsOptions=renderer.Options;b.Canvas=Canvas;b.Self=obj;b.Input=Input;b.Camera=Camera;b.Hud=Hud;b.Player=items.FirstOrDefault(o=>o.IsPlayer);
-    b.SceneWidth=current.Width;b.SceneHeight=current.Height;b.SceneName=current.Name;
+    b.InfiniteWorld=current.InfiniteWorld;b.SceneWidth=current.Width;b.SceneHeight=current.Height;b.SceneName=current.Name;
     b.Key=Input.Key;b.Find=Find;b.Request=LoadScene;b.create=Spawn;b.remove=o=>removed.Add(o);
     b.DestroySelf=()=>removed.Add(obj);b.Score=()=>Score;b.AddScore=n=>Score+=n;
     b.RegisterGoal=()=>goals.Add(obj);b.GoalsCompleted=()=>complete;
@@ -80,8 +83,10 @@ namespace Asteria {
    scripts.Clear();items.Clear();removed.Clear();pending.Clear();goals.Clear();messages.Clear();mixer.Stop();
    if(Canvas!=null)Canvas.Dispose();Canvas=scene.Canvas.Copy();renderer.Options=scene.Graphics.Copy();
    current=world.current=scene;next=null;Score=complete=0;Result=null;Hud=new Hud2D();
-   items.AddRange(scene.Items.Select(o=>o.Copy()));Item.BindHierarchy(items);
-   Camera=new Camera2D(scene,scene.Camera.Resolve(items));Camera.Snap();world.PhysicsReset();
+   chunks=scene.InfiniteWorld?new WorldChunks(scene,items,i=>i.Name!=null&&factories.ContainsKey(i.Name)):null;
+   if(chunks==null)items.AddRange(scene.Items.Select(o=>o.Copy()));else current=world.current=chunks.window;
+   Item.BindHierarchy(items);
+   Camera=new Camera2D(scene,scene.Camera.Resolve(items));Camera.Snap();if(chunks!=null)chunks.Update(Camera,world);world.PhysicsReset();
    foreach(var o in items)Bind(o);
    world.PhysicsBind();foreach(var b in scripts)b.Start();
   }
@@ -108,8 +113,11 @@ namespace Asteria {
    try{
     if(current==null)Start();else if(next!=null)Enter(next);
     if(Result!=null)return;
-    Input.Capture(keys,seconds);Hud.Tick(seconds);world.BeforeMotion();
+    Input.Capture(keys,seconds);Hud.Tick(seconds);if(chunks!=null)chunks.Update(Camera,world);world.BeforeMotion();
     foreach(var b in scripts)if(b.Self.ActiveInHierarchy&&!removed.Contains(b.Self))b.Update(seconds);
+    foreach(var o in items)if(o.KeyboardControl&&o.ActiveInHierarchy&&!removed.Contains(o)){
+     o.X+=4*Input.Axis("Left","Right");o.Y+=4*Input.Axis("Up","Down");
+    }
     world.ResolveMotion(seconds);
     foreach(var o in items)if(o.AdvanceAnimation(seconds))
      foreach(var b in scripts)if(b.Self==o&&!removed.Contains(o))b.OnAnimationEnd(o.Playing.Name);
@@ -118,7 +126,7 @@ namespace Asteria {
      if(++count>1024)throw new InvalidOperationException("Event loop in "+SceneName);
      var e=messages.Dequeue();foreach(var b in scripts)if(!removed.Contains(b.Self))b.OnEvent(e);
     }
-    Changes();Camera.Tick(seconds);
+    Changes();Camera.Tick(seconds);if(chunks!=null)chunks.Update(Camera,world);
     if(complete>0&&goals.Count==0&&Hud.AutomaticVictory&&next==null&&Result==null)Result=Hud.WinText;
    }finally{stepping=false;}
   }

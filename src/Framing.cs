@@ -27,7 +27,7 @@ partial class Studio {
   var before=g.Save();int d=drawnCount,c=culledCount,t=cellsDrawn;
   try{
    cameraMiniature=!full;
-   var world=new RectangleF(0,0,W,H);
+   var world=scene.InfiniteWorld?(full?Viewport().Clip:camera.Bounds):new RectangleF(0,0,W,H);
    var projection=new Projection(area,full?world:camera.Bounds,1,PointF.Empty,6,true);
    g.Clear(ink);g.SmoothingMode=SmoothingMode.AntiAlias;
    g.TranslateTransform(projection.HalfX,projection.HalfY);
@@ -38,7 +38,7 @@ partial class Studio {
    RenderLayers(g,projection);
    if(full){
     var limits=camera.Limits;
-    using(var shadow=new SolidBrush(Color.FromArgb(143,7,9,13))){
+    if(!scene.InfiniteWorld)using(var shadow=new SolidBrush(Color.FromArgb(143,7,9,13))){
      g.FillRectangle(shadow,0,0,W,limits.Top);
      g.FillRectangle(shadow,0,limits.Bottom,W,H-limits.Bottom);
      g.FillRectangle(shadow,0,limits.Top,limits.Left,limits.Height);
@@ -56,7 +56,7 @@ partial class Studio {
  Form ConfigureCamera(){
   var d=Config(Ui.T("Game camera"),596);
   d.ClientSize=new Size(892,596);
-  var draft=scene.Camera.Copy();draft.Fit(W,H);
+  var draft=scene.Camera.Copy();draft.Fit(W,H,scene.InfiniteWorld);
   Title(d,Ui.T("Follow"),15,9,240).ForeColor=mint;
   var subject=Put(d,new GraphiteCombo(),16,44,409,28);InitList(subject);
   subject.Items.Add(new CameraChoice{Text=Ui.T("Fixed camera")});
@@ -74,17 +74,17 @@ partial class Studio {
    var box=Put(d,new NumericUpDown{Minimum=min,Maximum=max,Value=Math.Max(min,Math.Min(max,initial)),BorderStyle=BorderStyle.FixedSingle},x+109,y+2,88,25);
    box.BackColor=ink;allFields.Add(box);return box;
   };
-  var cx=field(Ui.T("Center X"),16,82,draft.StartX,-1,W);
-  var cy=field(Ui.T("Center Y"),228,82,draft.StartY,-1,H);
+  var cx=field(Ui.T("Center X"),16,82,draft.StartX,scene.InfiniteWorld?-8388608:-1,scene.InfiniteWorld?8388608:W);
+  var cy=field(Ui.T("Center Y"),228,82,draft.StartY,scene.InfiniteWorld?-8388608:-1,scene.InfiniteWorld?8388608:H);
   var ox=field(Ui.T("Offset X"),16,118,draft.OffsetX,-W,W);
   var oy=field(Ui.T("Offset Y"),228,118,draft.OffsetY,-H,H);
   var dx=field(Ui.T("Dead zone X"),16,154,draft.DeadX,0,W);
   var dy=field(Ui.T("Dead zone Y"),228,154,draft.DeadY,0,H);
   var lag=field(Ui.T("Smoothing ms"),16,190,draft.LagMs,0,10000);
   var zoom=field("Zoom %",228,190,draft.ZoomPercent,100,1600);
-  Title(d,Ui.T("Game viewport   /   0 uses scene size"),16,231,413).ForeColor=mint;
-  var width=field(Ui.T("Width"),16,265,draft.Width,0,W);
-  var height=field(Ui.T("Height"),228,265,draft.Height,0,H);
+  Title(d,scene.InfiniteWorld?BF("Game viewport (px)   /   0 = 960 × 540","Janela do jogo (px)   /   0 = 960 × 540"):Ui.T("Game viewport   /   0 uses scene size"),16,231,413).ForeColor=mint;
+  var width=field(Ui.T("Width"),16,265,draft.Width,0,scene.InfiniteWorld?8192:W);
+  var height=field(Ui.T("Height"),228,265,draft.Height,0,scene.InfiniteWorld?8192:H);
   Title(d,Ui.T("Bounds   /   inset from each edge"),16,304,406).ForeColor=mint;
   var leftLimit=field(Ui.T("Left"),16,339,draft.LeftMargin,0,W-1);
   var rightLimit=field(Ui.T("Right"),228,339,draft.RightMargin,0,W-1);
@@ -135,9 +135,9 @@ partial class Studio {
   overview.Paint+=(s,e)=>{if(camera!=null)PaintMiniature(e.Graphics,overview.ClientSize,camera,draft,true);};
   image.Paint+=(s,e)=>{if(camera!=null)PaintMiniature(e.Graphics,image.ClientSize,camera,draft,false);};
   overview.MouseDown+=(s,e)=>{
-   var proj=new Projection(overview.ClientSize,new RectangleF(0,0,W,H),1,PointF.Empty,6,true);
+   var proj=new Projection(overview.ClientSize,scene.InfiniteWorld?Viewport().Clip:new RectangleF(0,0,W,H),1,PointF.Empty,6,true);
    var pt=proj.World(e.Location);
-   if(pt.X<0||pt.X>W||pt.Y<0||pt.Y>H)return;
+   if(!scene.InfiniteWorld&&(pt.X<0||pt.X>W||pt.Y<0||pt.Y>H))return;
    updating=true;subject.SelectedIndex=0;cx.Value=(int)pt.X;cy.Value=(int)pt.Y;updating=false;preview();
   };
   foreach(var fieldControl in allFields)fieldControl.ValueChanged+=(s,e)=>preview();

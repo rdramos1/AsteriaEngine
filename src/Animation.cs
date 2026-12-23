@@ -18,8 +18,9 @@ partial class Studio {
   foreach(var o in run)if(o.AdvanceAnimation(dt))
    foreach(var b in live)if(b.Self==o)b.OnAnimationEnd(o.Playing.Name);
  }
- void AnimationEditor(){
-  if(pick==null)return;
+ void AnimationEditor(){AnimationEditorFor(pick);}
+ bool AnimationEditorFor(Item pick){
+  bool applied=false;if(pick==null)return false;
   var draft=pick.Copy();draft.StopAnimation();
   using(var d=Config(Ui.T("Animation • ")+pick.Name,550))
   using(var timerPreview=new Timer{Interval=20}){
@@ -36,8 +37,10 @@ partial class Studio {
    Title(d,Ui.T("Sequence"),528,12,180).ForeColor=mint;
    Title(d,Ui.T("Preview"),228,12,215).ForeColor=mint;
    Title(d,Ui.T("Frame source"),14,314,196).ForeColor=mint;
-   var images=Put(d,new GraphiteCombo(),14,347,264,28);InitList(images);
-   foreach(var a in p.Assets.Where(a=>!a.Audio))images.Items.Add(a);
+   var images=Put(d,new GraphiteCombo(),14,347,220,28);InitList(images);
+   var imageOptions=p.Assets.Where(a=>!a.Audio).ToArray();
+   foreach(var a in imageOptions)images.Items.Add(a);
+   BrowseImageButton(d,images,imageOptions,240,346);
    images.SelectedItem=p.Assets[pick.Art];
    Func<string,int,int,int,int,NumericUpDown> number=(label,x,min,max,value)=>{
     Title(d,label,x,314,112);
@@ -138,11 +141,12 @@ partial class Studio {
    Put(d,new Label{Text=Ui.T("Sheets are read row by row. Enter the number of columns and rows. Use the list to reorder frames and set timing.")},14,436,730,46).ForeColor=dim;
    Btn(d,Ui.T("Cancel"),472,503,124,()=>d.Close());
    Btn(d,Ui.T("Apply"),604,503,147,()=>{
-    rename();p.CheckFrames(draft);pick.Clips=draft.Clips;pick.DefaultClip=draft.DefaultClip;pick.StopAnimation();Changed();d.Close();
+    rename();p.CheckFrames(draft);pick.Clips=draft.Clips;pick.DefaultClip=draft.DefaultClip;pick.StopAnimation();if(pick==this.pick)Changed();applied=true;d.Close();
    },true);
    if(draft.Clips.Count==0)create();else refresh(draft.Clips.FirstOrDefault(c=>c.Name==draft.DefaultClip)??draft.Clips[0]);
    d.ShowDialog(this);
   }
+  return applied;
  }
 }
 partial class Studio {

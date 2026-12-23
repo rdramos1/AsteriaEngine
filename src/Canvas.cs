@@ -12,7 +12,7 @@ partial class Studio {
   view.MouseUp+=(s,e)=>{if(run!=null&&!paused&&e.Button==MouseButtons.Left)Safe(()=>gameCanvas.Pointer(e.Location,view.ClientSize,false));};
   FormClosed+=(s,e)=>{if(gameCanvas!=null)gameCanvas.Dispose();};
  }
- void EditCanvas(){
+ void LegacyCanvas(){
   using(var draft=scene.Canvas.Copy())
   using(var d=Config(Ui.T("Game canvas"),460)){
    d.ClientSize=new Size(900,482);
@@ -31,7 +31,7 @@ partial class Studio {
    Btn(d,Ui.T("Add"),12,326,98,()=>{
     var w=new Widget{Name="Widget"+(draft.Widgets.Count+1),Menu=draft.Menu,Anchor=Anchor2D.Center};draft.Widgets.Add(w);list.Items.Add(w);list.SelectedItem=w;panelView.Invalidate();
    });
-   Btn(d,Ui.T("Remove"),115,326,111,()=>{if(list.SelectedIndex>=0){draft.Widgets.RemoveAt(list.SelectedIndex);list.Items.RemoveAt(list.SelectedIndex);panelView.Invalidate();}});
+   Btn(d,Ui.T("Remove"),115,326,111,()=>{if(list.SelectedIndex>=0){var old=draft.Widgets[list.SelectedIndex];foreach(var child in draft.Widgets.Where(q=>q.ParentId==old.Id))child.ParentId=old.ParentId;draft.Widgets.RemoveAt(list.SelectedIndex);list.Items.RemoveAt(list.SelectedIndex);panelView.Invalidate();}});
    Btn(d,Ui.T("Import font…"),12,364,214,()=>{
     using(var f=new OpenFileDialog{Filter="TrueType|*.ttf"})if(f.ShowDialog(d)==DialogResult.OK){
      var bytes=File.ReadAllBytes(f.FileName);

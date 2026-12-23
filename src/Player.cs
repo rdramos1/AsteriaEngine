@@ -125,9 +125,12 @@ class Program {
        if(stream.Length<512||stream.ReadByte()!=77||stream.ReadByte()!=90)return 14;
       }
      }
-     studio.running=level;studio.run=level.Items.Select(o=>o.Copy()).ToList();
+     studio.running=level;studio.run=new List<Item>();
+     var chunks=level.InfiniteWorld?new WorldChunks(level,studio.run,i=>false):null;
+     if(chunks==null)studio.run.AddRange(level.Items.Select(o=>o.Copy()));else studio.running=chunks.window;
+     Item.BindHierarchy(studio.run);
      studio.gameCamera=new Asteria.Camera2D(level,level.Camera.Resolve(studio.run));
-     studio.gameCamera.Snap();studio.Dimensions();studio.DrawWorld(g);g.ResetTransform();g.ResetClip();
+     studio.gameCamera.Snap();if(chunks!=null)chunks.Update(studio.gameCamera,studio.simulation);studio.Dimensions();studio.DrawWorld(g);g.ResetTransform();g.ResetClip();
     }
    }
    studio.run=null;studio.running=null;

@@ -21,21 +21,24 @@ partial class Studio {
  }
  object Resource(){return tree.SelectedNode==null?null:tree.SelectedNode.Tag;}
  void SetupLibrary(){
-  Title(left,Ui.T("Hierarchy"),12,6,130).ForeColor=mint;
+  
+  InitSceneBrowser();
   Put(left,count,160,6,56,27);count.ForeColor=dim;count.TextAlign=ContentAlignment.MiddleRight;
   Put(left,objects,10,38,230,164);InitList(objects);
-  objects.SelectedIndexChanged+=(s,e)=>{if(!busy){var selected=objects.SelectedItem;SelectItem(selected as Item);if(selected!=null&&!(selected is Item)){busy=true;objects.SelectedItem=selected;busy=false;}RememberSelection();}};
+  objects.PressRow=SelectRow;
+  objects.SelectedIndexChanged+=(s,e)=>{if(!busy&&!objects.Dispatching)SelectRow(objects.SelectedIndex,Keys.None);};
   objects.DoubleClick+=(s,e)=>{if(objects.SelectedItem is Asteria.Widget||objects.SelectedItem is Asteria.Canvas2D)Safe(EditCanvas);else Safe(ProgramObject);};
-  Btn(left,Ui.T("Duplicate"),10,210,102,Duplicate);Btn(left,Ui.T("Delete"),118,210,102,Remove);
+  Btn(left,Ui.T("Duplicate"),10,210,102,DuplicateGroup);Btn(left,Ui.T("Delete"),118,210,102,DeleteGroup);
   Put(left,shelf,0,250,250,390);
   Title(shelf,Ui.T("Project"),12,0,76).ForeColor=mint;
-  var up=Btn(shelf,"↑",88,0,35,ParentFolder);hints.SetToolTip(up,Ui.T("Parent folder"));
-  Btn(shelf,Ui.T("Import"),120,0,100,Import);
+  var up=Btn(shelf,Ui.T("↑ Up"),76,0,70,ParentFolder);up.Font=Face(8.5f);hints.SetToolTip(up,Ui.T("Parent folder"));
+  Btn(shelf,Ui.T("Import"),148,0,75,Import);
   Btn(shelf,Ui.T("+ Folder"),10,38,95,()=>NewFolder());
   Btn(shelf,Ui.T("+ C# script"),110,38,110,()=>CreateCode(false),true);
   Put(shelf,tree,10,78,210,192);tree.BackColor=ink;tree.BorderStyle=BorderStyle.None;tree.HideSelection=false;tree.ItemHeight=24;tree.ShowLines=false;tree.Indent=15;
   tree.AfterSelect+=(s,e)=>{NavigationChanged();if(Resource() is Source&&options.Items.Contains(Resource()))options.SelectedItem=Resource();
    var a=Resource() as Asset;preview.Image=a==null?null:a.Image;context.Text=a!=null?a.Name:Resource() is Source?"C#   /   "+Resource():Ui.T("Drag files between folders");};
+  tree.NodeMouseClick+=(s,e)=>{if(e.Button==MouseButtons.Left&&e.Node.Tag is string&&e.X>=e.Node.Bounds.Left){assetFilter.Clear();tree.SelectedNode=e.Node;e.Node.Expand();NavigationChanged();}};
   tree.NodeMouseDoubleClick+=(s,e)=>{tree.SelectedNode=e.Node;Safe(Insert);};
   StartBrowser();
   preview.Visible=false;preview.SizeMode=PictureBoxSizeMode.Zoom;preview.BackColor=ink;
@@ -48,9 +51,14 @@ partial class Studio {
   RefreshTree(obj);Changed();
  }
  void RefreshTree(object current){
+  // Materialize only paths now used by regular assets in legacy brush-only folders.
+  foreach(var file in p.Library()){
+   for(var dir=Project.DirOf(file);!String.IsNullOrEmpty(dir)&&!p.Folders.Contains(dir);dir=ParentBrushPath(dir))p.Folders.Add(dir);
+  }
+  if(current!=null&&!(current is string)&&brushOnly&&browserReady){brushOnly=false;FilterColors();}
   CacheMedia();tree.BeginUpdate();tree.Nodes.Clear();root=tree.Nodes.Add(Ui.T("Assets"));root.Tag="";root.ForeColor=mint;
   var dirs=new Dictionary<string,TreeNode>{{"",root}};
-  foreach(string f in p.Folders.OrderBy(x=>x.Length)){
+  foreach(string f in LibraryPaths().OrderBy(x=>x.Length)){
    if(string.IsNullOrEmpty(f)||dirs.ContainsKey(f))continue;
    int pos=f.LastIndexOf('/');string parent=pos<0?"":f.Substring(0,pos);
    var n=dirs.ContainsKey(parent)?dirs[parent]:root;
@@ -58,17 +66,20 @@ partial class Studio {
   }
   TreeNode sel=root;
   foreach(object file in p.Library()){
+   if(file is Prefab||file is Asset&&((Asset)file).Name==PlaceholderName)continue;
    var src=file as Source;string folder=Project.DirOf(file);
    var node=(dirs.ContainsKey(folder)?dirs[folder]:root).Nodes.Add(src==null?file.ToString():"C#   "+src.Name);
    node.Tag=file;if(src!=null)node.ForeColor=mint;else if(file is Prefab)node.ForeColor=Color.Aquamarine;
    if(current==file)sel=node;
   }
+  if(current is Prefab&&dirs.ContainsKey(browsePath))sel=dirs[browsePath];
   if(current is string&&dirs.ContainsKey((string)current))sel=dirs[(string)current];
   tree.ExpandAll();
   if(current is string&&(string)current=="")foreach(var entry in dirs)if(entry.Key!=""&&!p.Sources.Any(s=>s.Folder==entry.Key))entry.Value.Collapse();
-  tree.SelectedNode=sel;tree.EndUpdate();sel.EnsureVisible();NavigationChanged();Populate();
+  tree.SelectedNode=sel;tree.EndUpdate();sel.EnsureVisible();NavigationChanged();
   options.Items.Clear();foreach(var source in p.Sources)options.Items.Add(source);
   if(options.Items.Count>0)options.SelectedIndex=Math.Max(0,options.Items.IndexOf(current as Source??p.Sources[0]));
+  RebuildObjectTree();
  }
  string Ask(string title,string value){
   using(var d=new Form{Icon=Icon,Text=title,StartPosition=FormStartPosition.CenterParent,ClientSize=new Size(380,105),BackColor=panel,FormBorderStyle=FormBorderStyle.FixedDialog}){
@@ -81,7 +92,7 @@ partial class Studio {
   string name=Ask(Ui.T("New folder in Assets/")+Folder(),"New folder");if(name=="")return;
   if(name.Contains("/")||name.Contains("\\"))throw new Exception(Ui.T("Enter a name without slashes."));
   string dest=(Folder()+"/"+name).TrimStart('/');
-  if(p.Folders.Contains(dest))throw new Exception(Ui.T("Folder already exists."));
+  if(LibraryPaths().Contains(dest))throw new Exception(Ui.T("Folder already exists."));
   p.Folders.Add(dest);RefreshTree(dest);Changed();
  }
  Source AddSource(string name,string text,string folder){
@@ -95,9 +106,9 @@ partial class Studio {
   if(attach)Attach(src);Edit(src);
  }
  void SetupInspector(){
-  Title(right,Ui.T("Inspector"),12,5,130).ForeColor=mint;
+  var transform=Title(right,Ui.T("Transform"),8,5,96);transform.Font=Face(8.5f,true);transform.ForeColor=mint;
   Put(right,inspector,60,45,217,32);inspector.Font=new Font("Segoe UI",12,FontStyle.Bold);inspector.AutoEllipsis=true;
-  Title(right,Ui.T("Transform"),12,89,240).ForeColor=mint;
+  
   
   Btn(right,Ui.T("Components…"),10,261,142,ComponentMenu);
   Btn(right,Ui.T("Animation…"),157,261,123,()=>{if(pick!=null)AnimationEditor();});
@@ -116,7 +127,7 @@ partial class Studio {
  }
  void Bindings(){
   inspector.Text=pick==null?Ui.T("No selection"):(Linked==null?"":"◇ ")+pick.Name;
-  hints.SetToolTip(inspector,Linked==null?Ui.T("Scene object"):"Prefab • "+Linked.Name);
+  hints.SetToolTip(inspector,Linked==null?Ui.T("Scene object"):Ui.T("Object")+" • "+Linked.Name+" • ID "+ShortId(Linked));
   attached.Items.Clear();
   if(pick!=null)foreach(var l in pick.Components){var src=Lookup(l.Id);attached.Items.Add(src==null?Ui.T("Missing"):(l.Disabled?"OFF   ":"C#    ")+src.Name+(l.Fields.Count==0?"":"    ·    "+l.Fields.Count+Ui.T(" settings")));}
   if(attached.Items.Count>0)attached.SelectedIndex=0;
@@ -133,8 +144,12 @@ partial class Studio {
  }
  void Fields(){
   int index=attached.SelectedIndex;if(pick==null||index<0)throw new Exception(Ui.T("Select a component."));
-  var l=pick.Components[index];var src=Lookup(l.Id);var t=Build(src.Name,src.Text);
-  using(var d=new Form{Icon=Icon,Text=pick.Name+" • "+src.Name,ClientSize=new Size(490,400),BackColor=panel,StartPosition=FormStartPosition.CenterParent,FormBorderStyle=FormBorderStyle.FixedDialog}){
+  var link=pick.Components[index];
+  ComponentFields(pick.Name,link,Lookup(link.Id),()=>{Bindings();attached.SelectedIndex=index;Changed();});
+ }
+ void ComponentFields(string title,Link l,Source src,Action changed){
+  var t=Build(src.Name,src.Text);
+  using(var d=new Form{Icon=Icon,Text=title+" • "+src.Name,ClientSize=new Size(490,400),BackColor=panel,StartPosition=FormStartPosition.CenterParent,FormBorderStyle=FormBorderStyle.FixedDialog}){
    Title(d,Ui.T("Blank uses the C# default • use a decimal point"),12,10,470);
    var area=Put(d,new Panel{AutoScroll=true},10,48,470,290);
    var inputs=new Dictionary<FieldInfo,TextBox>();int y=0;
@@ -151,7 +166,7 @@ partial class Studio {
      try{ConvertField(pair.Key.FieldType,pair.Value.Text);}catch{throw new Exception(Ui.T("Invalid value in ")+pair.Key.Name);}
      values.Add(new Setting{Name=pair.Key.Name,Value=pair.Value.Text});
     }
-    l.Fields=values;Bindings();attached.SelectedIndex=index;Changed();d.Close();
+    l.Fields=values;changed();d.Close();
    },true);d.ShowDialog(this);
   }
  }
@@ -172,7 +187,7 @@ partial class Studio {
   editor.Select(caret,0);editor.SelectionColor=editor.ForeColor;
  }
  void Edit(Source src){EditSource(src,null);}
- void EditSource(Source src,string capture){
+ void EditSource(Source src,string capture,bool staging=false){
   using(var f=new Form{Icon=Icon,Text="Astéria Engine @VERSION@   /   C#   •   "+src.Name,StartPosition=FormStartPosition.CenterParent,BackColor=panel,ClientSize=new Size(860,610),MinimumSize=new Size(876,490),KeyPreview=true}){
    Title(f,"C#    /    "+src.Name,16,10,240).ForeColor=mint;
 
@@ -188,7 +203,7 @@ partial class Studio {
    f.KeyDown+=(s,e)=>{if(e.KeyData==Keys.F1){reference();e.SuppressKeyPress=true;}};
    var pos=Title(f,"",472,10,92);pos.Anchor=AnchorStyles.Top|AnchorStyles.Right;
    editor.SelectionChanged+=(s,e)=>pos.Text=Ui.T("Line ")+(1+editor.GetLineFromCharIndex(editor.SelectionStart));
-   Action apply=()=>{src.Text=editor.Text;Changed();log.Text=Ui.T("Applied. Save the .ely project in the main window.");};
+   Action apply=()=>{src.Text=editor.Text;if(staging){log.Text=BF("Draft only. Save the object to commit.","Rascunho. Salve o objeto para aplicar.");return;}Changed();log.Text=Ui.T("Applied. Save the .ely project in the main window.");};
    var compile=Btn(f,Ui.T("Compile"),568,9,130,()=>{
     try{Highlight(editor);Build(src.Name,editor.Text);log.ForeColor=mint;log.Text=Ui.T("Compiled successfully.\r\n")+diagnostics;}
     catch(Exception e){log.ForeColor=Color.LightSalmon;log.Text=e.Message;var m=Regex.Match(e.Message,@"\((\d+),(\d+)\)");

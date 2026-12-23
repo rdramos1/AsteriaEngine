@@ -32,7 +32,7 @@ partial class Studio:Form {
   if(!ok)throw new InvalidOperationException("Test failed • "+expectation);
   Evidence("OK • "+expectation);
  }
- readonly Color ink=Color.FromArgb(19,20,25),panel=Color.FromArgb(32,33,41),tile=Color.FromArgb(47,49,60),mint=Color.FromArgb(186,165,255);
+ readonly Color ink=Color.FromArgb(19,20,25),panel=Color.FromArgb(30,32,40),tile=Color.FromArgb(45,47,58),mint=Color.FromArgb(191,176,255);
  Project p;
  Scene scene{get{return p.Scenes[p.Active];}}
  Item pick,player;
@@ -44,7 +44,7 @@ partial class Studio:Form {
  string result="";
  readonly Panel left=new Panel(),right=new Panel(),top=new Panel(),bottom=new Panel();
  readonly Surface view=new Surface();
- readonly ListBox objects=new ListBox();
+ readonly HierarchyList objects=new HierarchyList();
  readonly ComboBox scenes=new GraphiteCombo(),sound=new GraphiteCombo();
  
  readonly PictureBox preview=new PictureBox();
@@ -74,7 +74,7 @@ partial class Studio:Form {
   if(output.TextLength>6000)output.Clear();
   output.AppendText("› "+text+Environment.NewLine);output.SelectionStart=output.TextLength;output.ScrollToCaret();
  }
- void Changed(){Track();Caption();view.Invalidate();}
+ void Changed(){occupied=null;previewValid=false;Track();Caption();view.Invalidate();}
  void Caption(){projectTitle.Text=(path==null?Ui.T("Untitled"):Path.GetFileName(path))+(dirty?"   ●":"");Text="Astéria Engine @VERSION@";}
  void InitList(ListControl c){
   c.BackColor=ink;
@@ -85,23 +85,23 @@ partial class Studio:Form {
  Studio(System.Reflection.Assembly playerBundle=null){
   bundle=playerBundle;
   AutoScaleMode=AutoScaleMode.None;Font=Face(9.5f);BackColor=ink;
-  MinimumSize=new Size(1080,704);WindowState=FormWindowState.Maximized;KeyPreview=true;
+  StartFrame();KeyPreview=true;
   Put(this,top,0,0,1200,58);Put(this,left,0,64,226,610);Put(this,right,950,64,258,610);
   Put(this,bottom,0,680,1200,30);Put(bottom,note,0,0,1180,30);note.TextAlign=ContentAlignment.MiddleLeft;
   Put(this,view,234,116,700,540);view.BackColor=ink;
-  SetupChrome();SetupLibrary();ExplorerActions();InitHistory();InitFolders();CanvasEvents();
+  SetupChrome();SetupLibrary();ExplorerActions();InitHistory();InitFolders();InitShare();CanvasEvents();
   scenes.SelectedIndexChanged+=(s,e)=>{if(!busy&&scenes.SelectedIndex>=0){ExitPaint();p.Active=scenes.SelectedIndex;ResetView();RefreshScene(scene.Items.LastOrDefault());Changed();}};
   SetupInspector();
-  SetupFields();SetupCollision();SetupCamera();SetupActions();
+  SetupFields();SetupCollision();SetupCamera();SetupActions();SetupLayout();InitDock();InitSceneTools();if(bundle==null)Polish();
 
   sound.SelectedIndexChanged+=(s,e)=>{if(!busy&&pick!=null){pick.Sound=p.Assets.IndexOf(sound.SelectedItem as Asset);Changed();}};
   view.Paint+=(s,e)=>PaintMeasured(e.Graphics);
   view.MouseDown+=Down;view.MouseMove+=MoveObject;view.MouseUp+=(s,e)=>EndDrag();
-  view.MouseCaptureChanged+=(s,e)=>{if(!view.Capture){EndStroke();drag=false;panning=false;rotating=false;origin=null;FlushEdit();}};
-  view.DoubleClick+=(s,e)=>{if(!freeMode&&!Painting&&!rotating&&origin==null&&run==null&&!RotateHit(view.PointToClient(Cursor.Position))){EndDrag();Safe(ProgramObject);}};
+  view.MouseCaptureChanged+=(s,e)=>{if(!view.Capture){FinishGroup();EndStroke();drag=false;panning=false;rotating=false;origin=null;FlushEdit();}};
+  view.DoubleClick+=(s,e)=>{if(!layoutMode&&sceneTool==SceneTool.Move&&(ModifierKeys&(Keys.Control|Keys.Shift))==0&&!freeMode&&!Painting&&!rotating&&origin==null&&run==null&&!RotateHit(view.PointToClient(Cursor.Position))){EndDrag();Safe(ProgramObject);}};
   Resize+=(s,e)=>Arrange();Shown+=(s,e)=>Arrange();
   timer.Tick+=(s,e)=>Step();
-  Deactivate+=(s,e)=>ClearControls();
+  Deactivate+=(s,e)=>{ClearControls();CancelSelectionGesture();};
   KeyUp+=(s,e)=>keys.Remove(e.KeyCode);
   KeyDown+=(s,e)=>{
    if(bundle==null&&run!=null&&e.Control&&e.Shift&&e.KeyCode==Keys.R){e.SuppressKeyPress=true;Safe(ReloadExternal);return;}
@@ -121,44 +121,23 @@ partial class Studio:Form {
  void Arrange(){
   if(bundle!=null)return;
   int w=ClientSize.Width,h=ClientSize.Height;
-  if(w<950||h<580)return;
-  int side=230,iw=290,cw=w-side-iw-16;
-  top.Width=w;test.Left=w-156;publish.Left=w-322;projectTitle.SetBounds(660,12,Math.Max(1,w-998),32);projectTitle.Visible=w>1110;
+  if(w<600||h<400)return;
+  ArrangeTop(w);
   bottom.SetBounds(0,h-28,w,28);note.Width=w-206;heading.Left=w-195;
-  int height=h-94;
-  left.SetBounds(0,61,side,height);right.SetBounds(w-iw,61,iw,height);
-  int extra=(height-610)*60/100;
-  objects.SetBounds(6,40,side-12,Math.Max(5,(182+extra)/26)*26);
-  foreach(Control c in left.Controls)if(c is Button)c.Top=objects.Bottom+6;
-  shelf.SetBounds(0,objects.Bottom+48,side,height-objects.Bottom-48);
-  tree.Height=shelf.Height-123;
-  foreach(Control c in shelf.Controls)if(c is Button&&c.Top>100)c.Top=shelf.Height-37;
-  int extraList=Math.Max(-30,height-610);
-  attached.Height=height<666?64:height<780?96:128;
-  foreach(Control c in right.Controls)if(c is Button&&c.Top>465)c.Top=attached.Bottom+9;
-  logTitle.Top=attached.Bottom+49;output.Top=logTitle.Bottom+4;
-  output.Height=Math.Max(1,height-output.Top-12);logTitle.Visible=output.Visible=output.Height>=38;
-  int x=side+8;
-  bar.SetBounds(x,61,cw,46);focus.Left=cw-48;grid.Left=cw-137;
-  scaleInfo.Visible=cw>655;scaleInfo.Left=cw-277;LayoutMaps();
-  dock.Visible=!large;dock.SetBounds(x,h-183,cw,150);
-  galleryTools.Width=cw-194;brushDock.Width=cw-12;brushInspector.Location=new Point(cw-318,0);brushInspector.Height=Math.Min(430,h-298);brushSettings.Height=brushInspector.Height-266;
-  prev.Left=cw-83;next.Left=cw-43;cards.Width=cw-16;LayoutAssets();
-  view.SetBounds(x,110,cw,h-110-(large?34:187));
-  if(p!=null)Dimensions();
+  ArrangeDock(w,h);
  }
  void SetProject(Project project,string file){
   StopAudio();busy=true;preview.Image=null;
-  if(p!=null)p.Release();
-  ShowBrushes(false);activeVariant=null;activeBrush=null;
-  if(!historyJump)folder=null;
+  if(p!=null){ExitPaint();p.Release();}
+  if(layoutRoot==null)ShowBrushes(false);activeVariant=null;activeBrush=null;
+  if(!historyJump){filesUI.back.Clear();brushUI.back.Clear();folded.Clear();sceneSearch.Clear();inView.Checked=false;brushPath="";folder=null;copiedItems=null;}
   p=project;path=file;dirty=false;mixer.Levels=p.Mixer.Copy();
   ExitPaint();
   if(!historyJump)ResetView();
   sound.Items.Clear();sound.Items.Add(Ui.T("No audio"));
   foreach(var a in p.Assets)if(a.Audio)sound.Items.Add(a);
   RefreshTree("");
-  RefreshScenes();NewDocument();Caption();
+  RefreshScenes();if(browserReady)FillBrushes(0,0);NewDocument();if(!historyJump)ShowGit();Caption();if(!historyJump)RememberProject(file);
   if(p.Scenes.Any(sc=>sc.Items.Any(o=>!string.IsNullOrWhiteSpace(o.Script))))Message(Ui.T("Legacy project • simplified scripts preserved as inactive text. Attach C# and save a copy."));
   else Message(Ui.T("Drag the circle to rotate and corners to resize. Double-click to code.    •    F5  Play    •    Ctrl+S  Save"));
  }
@@ -169,12 +148,13 @@ partial class Studio:Form {
  }
  void RefreshScene(Item item){
   Item.BindHierarchy(scene.Items);
-  Dimensions();busy=true;count.Text=scene.Items.Count.ToString();objects.Items.Clear();
-  UpdateHierarchy();
+  Dimensions();busy=true;objects.BeginUpdate();try{
+  UpdateHierarchy();}finally{objects.EndUpdate();}
   busy=false;SelectItem(item);
  }
  void SelectItem(Item o){
-  busy=true;pick=o;objects.SelectedItem=o;Sync();
+  ExitLayout();FinishGroup();groupItems.Clear();if(o!=null)groupItems.Add(o);
+  busy=true;pick=hierarchyAnchor=o;objects.SelectedItem=o;objects.Invalidate();Sync();
   code.Enabled=sound.Enabled=o!=null;
   Bindings();
   sound.SelectedIndex=o==null||o.Sound<0?0:sound.Items.IndexOf(p.Assets[o.Sound]);
@@ -221,22 +201,21 @@ partial class Studio:Form {
   a.Folder=Folder();if(a.Audio)sound.Items.Add(a);RefreshTree(a);Changed();
  }
  void Import(){
-  using(var d=new OpenFileDialog{Multiselect=true,Filter=Ui.T("Assets and C#|*.cs;*.png;*.jpg;*.jpeg;*.bmp;*.gif;*.wav")}){
-   if(d.ShowDialog()!=DialogResult.OK)return;
-   BeginBatch(Ui.T("Import assets"));try{foreach(var f in d.FileNames)Safe(()=>ImportFile(f));}finally{EndBatch();}
-   Message(Ui.T("Double-click an image to insert or a sound to play. Choose audio in the inspector."));
+  using(var d=new OpenFileDialog{Multiselect=true,Filter=BF("Assets and C#","Recursos e C#")+"|*.cs;*.png;*.jpg;*.jpeg;*.bmp;*.gif;*.wav;*.ase;*.aseprite"}){
+   if(d.ShowDialog(this)==DialogResult.OK)ImportBatch(d.FileNames,browsePath);
   }
  }
  void Insert(){
   if(Resource() is Source){Edit((Source)Resource());return;}
-  if(Resource() is Prefab){InsertAt(Resource(),new Point(W/2,H/2));return;}
+  if(Resource() is Prefab){InsertAt(Resource(),InsertionPoint());return;}
   int i=p.Assets.IndexOf(Resource() as Asset);if(i<0)return;
   var a=p.Assets[i];if(a.Audio){Play(i);return;}
+  var artModel=AnimatedModel(a);if(artModel!=null){InsertAt(artModel,InsertionPoint());return;}
   float k=Math.Min(1,Math.Min((float)W/a.Image.Width,(float)H/a.Image.Height));
-  RefreshScene(p.Place(i,W/2,H/2,Math.Max(1,(int)(a.Image.Width*k)),Math.Max(1,(int)(a.Image.Height*k)),1,null));Changed();
+  RefreshScene(p.Place(i,InsertionPoint().X,InsertionPoint().Y,Math.Max(1,(int)(a.Image.Width*k)),Math.Max(1,(int)(a.Image.Height*k)),1,null));Changed();
  }
  void Duplicate(){
-  if(pick==null)return;var o=pick.NewInstance();o.X=Math.Min(W,o.X+20);o.Y=Math.Min(H,o.Y+20);scene.Items.Add(o);RefreshScene(o);Changed();
+  if(pick==null)return;var o=pick.NewInstance();o.X=scene.InfiniteWorld?o.X+20:Math.Min(W,o.X+20);o.Y=scene.InfiniteWorld?o.Y+20:Math.Min(H,o.Y+20);scene.Items.Add(o);RefreshScene(o);Changed();
  }
  void Remove(){if(pick!=null){foreach(var child in scene.Items.Where(o=>o.Parent==pick))child.SetParent(null);scene.Items.Remove(pick);RefreshScene(null);Changed();}}
  void StopAudio(){mixer.Stop();}
@@ -250,11 +229,13 @@ partial class Studio:Form {
   if(p==null)return;
   DrawWorld(g);
   if(run==null){
-   PreviewCamera(g);if(AreaMode){AreaOverlay(g);return;}if(Painting){PaintOverlay(g);return;}
+   if(layoutMode){DrawLayout(g);return;}
+   PreviewCamera(g);if(freeMode){AreaOverlay(g);RegionOverlay(g);return;}if(Painting){PaintOverlay(g);return;}
    if(snap)using(var pen=new Pen(Color.FromArgb(50,255,255,255))){
-    for(int i=0;i<W;i+=20)g.DrawLine(pen,i,0,i,H);
-    for(int i=0;i<H;i+=20)g.DrawLine(pen,0,i,W,i);
+    var r=Viewport().Clip;for(int i=(int)Math.Floor(r.Left/20)*20;i<r.Right;i+=20)g.DrawLine(pen,i,r.Top,i,r.Bottom);
+    for(int i=(int)Math.Floor(r.Top/20)*20;i<r.Bottom;i+=20)g.DrawLine(pen,r.Left,i,r.Right,i);
    }
+   DrawGroup(g);SelectOverlay(g);
    if(CanMoveSelection()){
     Outline(g);g.TranslateTransform(pick.X,pick.Y);g.RotateTransform(pick.Rotation);
     float x=pick.Width/2f,y=pick.Height/2f;
@@ -276,7 +257,15 @@ partial class Studio:Form {
  }
  void Down(object sender,MouseEventArgs e){
   if(bundle!=null||run!=null)return;
-  if(PanStart(e)||FreeStart(e)||PaintStart(e))return;
+  if(layoutMode){if(e.Button==MouseButtons.Left)RectDown(e.Location);return;}
+  if(PanStart(e)||FreeStart(e)||PaintStart(e)||sceneTool!=SceneTool.Move&&SelectStart(e))return;
+  if(e.Button==MouseButtons.Left&&(ModifierKeys&(Keys.Control|Keys.Shift))!=0){
+   var pos=Local(e.Location);
+   var target=scene.SortByLayer(scene.Items).LastOrDefault(a=>Selectable(a)&&Hit(a,pos));
+   if((ModifierKeys&Keys.Control)!=0)GroupHit(target,pos,true);
+   else{SelectItem(target);RememberSelection();}
+   return;
+  }
   if(e.Button==MouseButtons.Left&&RotateHit(e.Location)){
    initial=Angle(e.Location);baseAngle=pick.Rotation;rotating=true;drag=false;if(!testing)view.Capture=true;return;
   }
@@ -284,12 +273,15 @@ partial class Studio:Form {
    startMouse=e.Location;origin=pick.Copy();if(!testing)view.Capture=true;drag=false;return;
   }
   var q=Local(e.Location);
-  var o=scene.Items.OrderBy(a=>a.Layer).LastOrDefault(a=>Selectable(a)&&Hit(a,q));
-  SelectItem(o);RememberSelection();drag=o!=null&&e.Button==MouseButtons.Left;
+  var o=scene.SortByLayer(scene.Items).LastOrDefault(a=>Selectable(a)&&Hit(a,q));
+  if(e.Button==MouseButtons.Left&&GroupHit(o,q,false))return;
+  SelectItem(o);RememberSelection();if(o==null&&SelectStart(e,true))return;drag=o!=null&&e.Button==MouseButtons.Left;
   if(drag)offset=new Point(q.X-o.X,q.Y-o.Y);
  }
  void MoveObject(object sender,MouseEventArgs e){
-  if(PanMove(e)||FreeMove(e)||PaintMove(e))return;
+  if(layoutMode&&run==null){if(e.Button==MouseButtons.Left)RectMove(e.Location);return;}
+  if(groupOrigins!=null&&e.Button==MouseButtons.Left){DragGroup(Local(e.Location));return;}
+  if(PanMove(e)||FreeMove(e)||PaintMove(e)||SelectMove(e))return;
   if(rotating&&pick!=null&&e.Button==MouseButtons.Left){
    pick.Rotation=((baseAngle+(int)Math.Round(Angle(e.Location)-initial))%360+360)%360;
    Sync();Changed();note.Text=Ui.T("    Rotation    ")+pick.Rotation+"°";return;
@@ -299,25 +291,28 @@ partial class Studio:Form {
   view.Cursor=HandleAt(e.Location)?(sx==sy?Cursors.SizeNWSE:Cursors.SizeNESW):Cursors.Default;
   if(!drag||pick==null||e.Button!=MouseButtons.Left||run!=null)return;
   var pt=Local(e.Location);int step=snap?20:1;
-  pick.X=Math.Max(0,Math.Min(W,(int)Math.Round((pt.X-offset.X)/(double)step)*step));
-  pick.Y=Math.Max(0,Math.Min(H,(int)Math.Round((pt.Y-offset.Y)/(double)step)*step));
+  pick.X=Math.Max(scene.InfiniteWorld?-8388608:0,Math.Min(scene.InfiniteWorld?8388608:W,(int)Math.Round((pt.X-offset.X)/(double)step)*step));
+  pick.Y=Math.Max(scene.InfiniteWorld?-8388608:0,Math.Min(scene.InfiniteWorld?8388608:H,(int)Math.Round((pt.Y-offset.Y)/(double)step)*step));
   Sync();Message(pick.Name+"    •    X "+pick.X+"    Y "+pick.Y+Ui.T("    •    Layer ")+pick.Layer);Changed();
  }
  void Toggle(){
+  ExitLayout();
+  ActivatePanel('S');
   if(run==null&&inputs.Any(t=>t.Focused))Commit(Array.FindIndex(inputs,t=>t.Focused));
   brushInspector.Visible=false;ExitPaint();bool start=run==null;ClearControls();StopAudio();EndDrag();
   if(start){
    if(!Trust(scene))return;
-   try{EnterScene(scene);}catch(Exception e){if(testing)throw;StopScripts();run=null;pending=running=null;Dimensions();MessageBox.Show(this,Ui.T(e.GetBaseException().Message),Ui.T("C# • Startup error"));return;}
+   try{EnterScene(scene);}catch(Exception e){if(testing)throw;StopScripts();chunks=null;run=null;pending=running=null;Dimensions();MessageBox.Show(this,Ui.T(e.GetBaseException().Message),Ui.T("C# • Startup error"));return;}
   }
-  foreach(Control c in Controls)if(c!=top&&c!=bottom&&c!=view)c.Enabled=!start;
+  foreach(Control c in Controls)if(c!=top&&c!=bottom&&c!=view&&(!ports.ContainsKey('S')||c!=ports['S']))c.Enabled=!start;
+  bar.Enabled=!start;foreach(var tool in detached.Values)tool.Enabled=!start;
   foreach(Control c in top.Controls)if(c!=test)c.Enabled=!start;
   ShowHistory();
   test.Text=start?Ui.T("■   Stop    Esc"):Ui.T("▶   Play    F5");
   view.CaptureNavigation=start;
   if(start){
    view.Focus();timer.Start();
-  }else{timer.Stop();StopScripts();run=null;running=pending=null;ShowHistory();Dimensions();Message(Ui.T("Edit mode. The original scene was preserved."));}
+  }else{timer.Stop();StopScripts();chunks=null;run=null;running=pending=null;ShowHistory();Dimensions();Message(Ui.T("Edit mode. The original scene was preserved."));}
   view.Invalidate();
  }
  protected override bool ProcessCmdKey(ref Message msg,Keys key){
@@ -355,8 +350,16 @@ partial class Studio:Form {
   if(result==""&&hud.AutomaticVictory&&total>0&&completed==total)result=hud.WinText??"You win!";
   view.Invalidate();
  }
- void HelpEditor(){
-  MessageBox.Show(this,Ui.T("Import images or PCM WAV files. Double-click an image to insert a copy. Drag corners to resize and the circle to rotate. Use Collidable and Collider in the inspector. Set dimensions under Scene… or +. Create a folder in the Project panel and choose + C# script. Select the script and click Attach. Use Fields or Edit. F5 asks for permission before running C#. Higher layers appear in front.\n\nUse Components for motion and rigid bodies. Configure the camera and gravity under Scene. During play use F6 to pause, F7 to step, F8 for metrics, F9 for the console and F10 to inspect objects.\n\nF5 plays the scene. Esc returns. Ctrl+S saves all scenes and assets in one .ely file."),Ui.T("Quick start"));
+ void HelpEditor(){FirstGame();}
+ // The self check goes on after a failure, so one report shows everything.
+ bool keepChecking;int checkFailures;
+ void Check(Action step){
+  if(!keepChecking){step();return;}
+  try{step();}
+  catch(Exception e){
+   checkFailures++;Evidence("FAILED • "+e.GetBaseException().GetType().Name+" • "+e.GetBaseException().Message.Replace("\n"," ")+" • "+String.Join(" < ",(e.GetBaseException().StackTrace??"").Split('\n').Take(4).Select(l=>l.Trim())));
+   try{run=null;pending=running=null;bundle=null;applyAnswer=null;built.Clear();ExitPaint();SetProject(Project.ClassicFixture(),null);}catch(Exception){}
+  }
  }
  int Verify(string dir){
   Evidence("Graphics regression started");
@@ -373,7 +376,8 @@ partial class Studio:Form {
   pick.Components[0].Fields.Clear();
   this.inputs[3].Text="123";Commit(3);if(pick.Width!=123)return 40;
   focus.PerformClick();if(dock.Visible)return 41;focus.PerformClick();if(!dock.Visible)return 42;
-  VerifyCompiler(dir);VerifyReference(dir);VerifyMeasurements(dir);VerifyTileSeams();VerifyGardens(dir);VerifySpawning(dir);VerifyRuntimeView(dir);VerifyCompatibility(dir);VerifyLevelTools(dir);VerifyCodeTools();VerifyTimeline();VerifyRoute(dir);VerifyLinks(dir);VerifyDebug();VerifyPhysics(dir);VerifyActions(dir);VerifyCameraPanel(dir);VerifyAudio();VerifyCrystal(dir);VerifyHistory(dir);VerifyResources(dir);VerifyCamera(dir);VerifyAnimation(dir);VerifyTiles(dir);
+  foreach(var step in new Action[]{()=>VerifyCompiler(dir),()=>{if(OnWindows)VerifyReference(dir);else Evidence("SKIP • VerifyReference needs Windows");},()=>VerifyMeasurements(dir),()=>{if(OnWindows)VerifyTileSeams();else Evidence("SKIP • VerifyTileSeams needs Windows");},()=>VerifyGardens(dir),()=>VerifySpawning(dir),()=>VerifyRuntimeView(dir),()=>VerifyCompatibility(dir),()=>VerifyLevelTools(dir),()=>{if(OnWindows)VerifyCodeTools();else Evidence("SKIP • VerifyCodeTools needs Windows");},()=>VerifyTimeline(),()=>VerifyRoute(dir),()=>VerifyLinks(dir),()=>VerifyDebug(),()=>VerifyPhysics(dir),()=>VerifyActions(dir),()=>VerifyCameraPanel(dir),()=>VerifyAudio(),()=>VerifyCrystal(dir),()=>VerifyHistory(dir),()=>VerifyResources(dir),()=>VerifyCamera(dir),()=>VerifyAnimation(dir),()=>VerifyTiles(dir),()=>VerifyObjectContents(dir),()=>VerifyObjectTree(dir)})Check(step);
+  if(checkFailures>0)return 77;
   int check5=VerifyFive(dir);if(check5!=0)return check5;
   Evidence("OK • @VERSION@ rotation, blocking, triggers, dimensions, transitions and two packaged games");
   SetProject(Project.ClassicFixture(),null);
@@ -428,14 +432,19 @@ partial class Studio:Form {
   return 0;
  }
  [STAThread] static int Main(string[] args){
-  Application.EnableVisualStyles();
+  Application.EnableVisualStyles();KeepAnswering();
   try{
-   testing=args.Length>0&&(args[0]=="--browser-test"||args[0]=="--brush-lab"||args[0]=="--grove"||args[0]=="--gpu"||args[0]=="--test"||args[0]=="--measure"||args[0]=="--stability"||args[0]=="--filters"||args[0]=="--workshop"||args[0]=="--crossings"||args[0]=="--jumps");
+   testing=args.Length>0&&(args[0]=="--check"||args[0]=="--orchard"||args[0]=="--layout"||args[0]=="--browser-test"||args[0]=="--object-contents-test"||args[0]=="--objects-test"||args[0]=="--brush-lab"||args[0]=="--grove"||args[0]=="--gpu"||args[0]=="--test"||args[0]=="--measure"||args[0]=="--stability"||args[0]=="--filters"||args[0]=="--workshop"||args[0]=="--crossings"||args[0]=="--jumps");
    if(testing)evidenceDir=Directory.CreateDirectory(Path.Combine(Environment.CurrentDirectory,Guid.NewGuid().ToString("N"))).FullName;
    if(!testing)Ui.Load(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Asteria","editor-language.txt"));
    using(var s=new Studio()){
     if(testing){
+     if(args[0]=="--check")s.keepChecking=true;
+     if(args[0]=="--orchard")return s.GroveSample(evidenceDir,true,false,true);
+     if(args[0]=="--layout")return s.GroveSample(evidenceDir,false,true);
      if(args[0]=="--browser-test")return s.BrowserProbe(evidenceDir);
+     if(args[0]=="--objects-test"){int code=s.ObjectTreeProbe(evidenceDir);Evidence("End • code "+code);return code;}
+     if(args[0]=="--object-contents-test")return s.ObjectContentsProbe(evidenceDir);
      if(args[0]=="--brush-lab")return s.GroveSample(evidenceDir,true);
      if(args[0]=="--grove")return s.GroveSample(evidenceDir);
      if(args[0]=="--gpu")return s.CheckGpu(evidenceDir);
@@ -448,6 +457,7 @@ partial class Studio:Form {
     }));
     if(args.Length==1&&String.Equals(Path.GetExtension(args[0]),".ely",StringComparison.OrdinalIgnoreCase))
      s.OpenArgument(args[0]);
+    SweepOld();if(args.Length==0&&!s.StartHub())return 0;
     Application.Run(s);
    }
    return 0;

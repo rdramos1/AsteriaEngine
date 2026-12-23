@@ -2,9 +2,10 @@ param([switch]$BuildOnly,[switch]$SideBySide)
 $ErrorActionPreference='Stop'
 Set-Location $PSScriptRoot
 $v=(Get-Content VERSION -Raw).Trim()
-if($v -notmatch '^\d+\.\d+(?:\.\d+)?$'){throw 'Use MAJOR.MINOR or MAJOR.MINOR.PATCH in VERSION.'}
+if($v -notmatch '^\d+\.\d+(?:\.\d+)?(?:-dev)?$'){throw 'Use MAJOR.MINOR or MAJOR.MINOR.PATCH in VERSION.'}
 $build=New-Item -ItemType Directory -Force "build\$v"
-$assembly=if($v.Split(".").Count -eq 2){"$v.0.0"}else{"$v.0"}
+$number=$v.Split('-')[0]
+$assembly=if($number.Split(".").Count -eq 2){"$number.0.0"}else{"$number.0"}
 $core=New-Item -ItemType Directory -Force "$build\Core"
 foreach($file in Get-ChildItem src\Core\*.cs){
  (Get-Content $file.FullName -Encoding UTF8 -Raw).Replace('@VERSION@.0',$assembly).Replace('@VERSION@',$v)|Set-Content "$core\$($file.Name)" -Encoding UTF8
@@ -38,4 +39,9 @@ if(!$BuildOnly){
 }
 $destination=if($SideBySide){New-Item Distribution\Editor -ItemType Directory -Force}else{Get-Item .}
 Copy-Item "$build\AsteriaEngine.exe","$build\Asteria.Runtime.dll" $destination.FullName -Force
+# Installer for the current user, with the editor inside.
+(Get-Content tools\Setup.cs -Encoding UTF8 -Raw).Replace('@VERSION@.0',$assembly).Replace('@VERSION@',$v)|Set-Content "$build\Setup.txt" -Encoding UTF8
+$setup=New-Item Distribution -ItemType Directory -Force
+& "$env:windir\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /target:winexe /nologo /optimize+ "/out:$($setup.FullName)\Instalar Asteria.exe" /reference:System.Windows.Forms.dll /reference:System.Drawing.dll "/win32icon:$build\Asteria.ico" "/resource:$build\AsteriaEngine.exe,editor" "/resource:$build\Asteria.Runtime.dll,runtime" "$build\Setup.txt"
+if($LASTEXITCODE){throw 'Installer build failed'}
 Write-Output "Astéria Engine $v"

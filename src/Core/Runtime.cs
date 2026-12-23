@@ -7,7 +7,7 @@ using Microsoft.CSharp;
 using System.Globalization;
 using System.Windows.Forms;
 
-public class Source {
+public partial class Source {
  public string Id=Guid.NewGuid().ToString(),Name,Folder="",Text;
  public override string ToString(){return Name;}
  public static string Template(string name){
@@ -33,8 +33,8 @@ public class "+name+@" : Behaviour
         if (Math.Abs(y - Self.Y) > 1) y = Self.Y;
         int dx = Input.Axis(""Left"", ""Right"");
         int dy = Input.Axis(""Up"", ""Down"");
-        x = Math.Max(0, Math.Min(SceneWidth, x + Speed * dt * dx));
-        y = Math.Max(0, Math.Min(SceneHeight, y + Speed * dt * dy));
+        x = InfiniteWorld ? x + Speed * dt * dx : Math.Max(0, Math.Min(SceneWidth, x + Speed * dt * dx));
+        y = InfiniteWorld ? y + Speed * dt * dy : Math.Max(0, Math.Min(SceneHeight, y + Speed * dt * dy));
         Self.X = (int)Math.Round(x);
         Self.Y = (int)Math.Round(y);
         if (Input.Held(""Turn"")) Self.Rotation += Turn;
@@ -56,6 +56,7 @@ namespace Asteria {
  public abstract partial class Behaviour {
   public InputFrame Input{get;internal set;}
   public Camera2D Camera{get;internal set;}
+  public bool InfiniteWorld{get;internal set;}
   public int SceneWidth{get;internal set;}
   public int SceneHeight{get;internal set;}
   public string SceneName{get;internal set;}

@@ -14,8 +14,9 @@ partial class Studio {
   grid.DataError+=(s,e)=>Message(e.Exception.Message);
   return grid;
  }
- void EditAnimator(){
-  if(pick==null)return;
+ void EditAnimator(){EditAnimatorFor(pick);}
+ bool EditAnimatorFor(Item pick){
+  bool applied=false;if(pick==null)return false;
   var draft=pick.Copy();var machine=draft.Animator;
   using(var d=Config(Ui.T("Animator"),520))
   using(var timer=new Timer{Interval=25}){
@@ -51,10 +52,11 @@ partial class Studio {
    Btn(d,Ui.T("Preview"),12,482,135,()=>{timer.Enabled=!timer.Enabled;sample();});
    Btn(d,Ui.T("Apply"),680,482,155,()=>{
     states.EndEdit();rules.EndEdit();keys.EndEdit();machine.Validate(pick);
-    pick.Animator=machine.Copy();Changed();d.Close();
+    pick.Animator=machine.Copy();if(pick==this.pick)Changed();applied=true;d.Close();
    },true);
    d.Shown+=(s,e)=>Safe(sample);d.ShowDialog(this);
   }
+  return applied;
  }
  void CheckAnimator(){
   var obj=new Item();var a=obj.Animator;

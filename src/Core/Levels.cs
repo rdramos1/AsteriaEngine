@@ -37,7 +37,7 @@ public partial class Project {
    if(previous.Camera.TargetId==obj.Id)clone.Camera.TargetId=other.Id;
   }
   foreach(var map in previous.Maps){
-   clone.Maps.Add(new TilePlane{Name=map.Name,Number=map.Number,Size=map.Size,Cells=map.Cells.Select(c=>c.Copy()).ToList()});
+   clone.Maps.Add(new TilePlane{Name=map.Name,Number=map.Number,Size=map.Size,High=map.High,Cells=map.Cells.Select(c=>c.Copy()).ToList()});
   }
   Active=Scenes.Count;Scenes.Add(clone);return clone;
  }

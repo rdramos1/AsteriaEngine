@@ -29,12 +29,12 @@ partial class Studio {
   int w=Math.Max(1,Math.Min(8192,(int)Math.Round((origin.Width+sx*(dx*c+dy*s))/unit)*unit));
   int h=Math.Max(1,Math.Min(8192,(int)Math.Round((origin.Height+sy*(dy*c-dx*s))/unit)*unit));
   double dw=sx*(w-origin.Width)*.5,dh=sy*(h-origin.Height)*.5;
-  pick.X=Math.Max(0,Math.Min(W,(int)Math.Round(origin.X+dw*c-dh*s)));
-  pick.Y=Math.Max(0,Math.Min(H,(int)Math.Round(origin.Y+dw*s+dh*c)));
+  pick.X=Math.Max(scene.InfiniteWorld?-8388608:0,Math.Min(scene.InfiniteWorld?8388608:W,(int)Math.Round(origin.X+dw*c-dh*s)));
+  pick.Y=Math.Max(scene.InfiniteWorld?-8388608:0,Math.Min(scene.InfiniteWorld?8388608:H,(int)Math.Round(origin.Y+dw*s+dh*c)));
   pick.Width=w;pick.Height=h;Sync();Changed();
   Message(pick.Name+"   •   "+w+" × "+h+" px    •    X "+pick.X+"   Y "+pick.Y);
  }
- void EndDrag(){FinishFree();EndStroke();panning=false;rotating=false;drag=false;origin=null;view.Capture=false;Sync();FlushEdit();}
+ void EndDrag(){FinishSelect();FinishGroup();EndRect();FinishFree();EndStroke();panning=false;rotating=false;drag=false;origin=null;view.Capture=false;Sync();FlushEdit();}
 }
 
 

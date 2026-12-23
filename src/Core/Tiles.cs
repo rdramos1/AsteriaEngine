@@ -13,10 +13,16 @@ public class TileCell {
  [XmlAttribute] public bool Solid;
  [XmlAttribute] public int Column,Row,Columns=1,Rows=1;
  [XmlAttribute] public int Turns;
+ [XmlAttribute] public string Template;
+ [XmlAttribute] public string TemplateSprite;
+ [XmlAttribute,System.ComponentModel.DefaultValue(-1)] public int TemplateSolid=-1;
+ // Part of a high ground, and which borders block on their own.
+ [XmlAttribute,System.ComponentModel.DefaultValue(0)] public int Part,Edges;
+ internal bool Blocks(int piece){return piece==0?Solid:(Edges&1<<piece-1)!=0;}
  [XmlIgnore] internal int Slot;
  public TileCell Copy(){return (TileCell)MemberwiseClone();}
  internal bool Same(TileCell other){
-  return other!=null&&other.Image==Image&&other.Solid==Solid&&other.Column==Column&&other.Row==Row&&other.Columns==Columns&&other.Rows==Rows&&other.Turns==Turns;
+  return other!=null&&other.Image==Image&&other.Solid==Solid&&other.Column==Column&&other.Row==Row&&other.Columns==Columns&&other.Rows==Rows&&other.Turns==Turns&&other.Template==Template&&other.TemplateSprite==TemplateSprite&&other.TemplateSolid==TemplateSolid&&other.Part==Part&&other.Edges==Edges;
  }
  public Rectangle Region(Image sheet){
   return Rectangle.FromLTRB(Column*sheet.Width/Columns,Row*sheet.Height/Rows,(Column+1)*sheet.Width/Columns,(Row+1)*sheet.Height/Rows);
@@ -35,6 +41,7 @@ public class TilePlane {
  public string Id=Guid.NewGuid().ToString("N");
  public string Name="Terrain";
  public int Number,Size=32;
+ [System.ComponentModel.DefaultValue(false)] public bool High;
  [XmlArrayItem("Cell")] public List<TileCell> Cells=new List<TileCell>();
  Dictionary<long,TileCell> index;
  static long Key(int x,int y){return ((long)x<<32)|(uint)y;}
@@ -97,6 +104,7 @@ public partial class Scene {
 public partial class Project {
  public List<TilePreset> Palette=new List<TilePreset>();
  partial void ExtraMapUses(Asset a,List<string> uses){
+  foreach(var model in Prefabs)if(model.AutoTile!=null&&model.AutoTile.ImageId==a.ResourceId)uses.Add("Autotile / "+model.Name);
   foreach(var preset in Palette)if(preset.Brush.Image==a.ResourceId)uses.Add("Palette / "+preset.Name);
   foreach(var scene in Scenes)foreach(var map in scene.Maps)
    if(map.Cells.Any(c=>c.Image==a.ResourceId))uses.Add(scene.Name+" / Tilemap / "+map.Name);
@@ -105,6 +113,7 @@ public partial class Project {
  partial void AdditionalUses(Asset a,List<string> uses);
  partial void ValidateMedia(){
   var images=new HashSet<string>(Assets.Where(a=>!a.Audio).Select(a=>a.ResourceId));
+  foreach(var model in Prefabs)if(model.AutoTile!=null)model.AutoTile.Check(this,model.Name);
   foreach(var preset in Palette){
    var c=preset.Brush;
    if(c==null||!images.Contains(c.Image)||c.Columns<1||c.Columns>1024||c.Rows<1||c.Rows>1024||c.Column<0||c.Column>=c.Columns||c.Row<0||c.Row>=c.Rows||c.Turns<0||c.Turns>3)throw new InvalidDataException("Invalid palette brush.");
@@ -112,10 +121,10 @@ public partial class Project {
   foreach(var scene in Scenes){
    var ids=new HashSet<string>();
    foreach(var map in scene.Maps){
-    if(map==null||map.Size<4||map.Size>1024||!ids.Add(map.Id)||map.Cells.Count>65536)
+    if(map==null||map.Size<4||map.Size>1024||!ids.Add(map.Id)||map.Cells.Count>(scene.InfiniteWorld?4000000:65536))
      throw new InvalidDataException("Invalid tilemap in "+scene.Name);
     foreach(var cell in map.Cells){
-     if(cell==null||cell.X<0||cell.Y<0||cell.X>2048||cell.Y>2048||!images.Contains(cell.Image)||
+     if(cell==null||(scene.InfiniteWorld?Math.Abs((long)cell.X*map.Size)>8388608||Math.Abs((long)cell.Y*map.Size)>8388608:cell.X<0||cell.Y<0||cell.X>2048||cell.Y>2048)||!images.Contains(cell.Image)||
       cell.Columns<1||cell.Columns>1024||cell.Rows<1||cell.Rows>1024||cell.Row<0||cell.Row>=cell.Rows||cell.Column<0||cell.Column>=cell.Columns||cell.Turns<0||cell.Turns>3)
       throw new InvalidDataException("Invalid tile in "+map.Name);
     }

@@ -11,6 +11,7 @@ sealed class AssetTree : TreeView {
  internal Action<TreeNode,Keys,bool> Press;
  internal Action<TreeNode> ReleaseFile,BeginFiles;
  TreeNode pressed;
+ internal void CancelPress(){if(pressed!=null){pressed=null;Capture=false;}}
  Point origin;
  protected override void WndProc(ref Message message){
   int msg=message.Msg;
@@ -18,12 +19,14 @@ sealed class AssetTree : TreeView {
    var point=new Point(message.LParam.ToInt32());
    var node=GetNodeAt(point);
    if(node!=null&&!(node.Tag is string)){
-    Focus();Press(node,ModifierKeys,msg==0x204);
-    if(msg==0x201){pressed=node;origin=point;Capture=true;}
+    CancelPress();Keys keys=HierarchyList.ClickKeys(message.WParam);
+    Focus();Press(node,keys,msg==0x204);
+    if(msg==0x201&&keys==Keys.None){pressed=node;origin=point;Capture=true;}
     return;
    }
   }
   if(pressed!=null&&msg==0x200){
+   if((message.WParam.ToInt64()&1)==0){CancelPress();return;}
    var point=new Point(message.LParam.ToInt32());
    if(Math.Abs(point.X-origin.X)+Math.Abs(point.Y-origin.Y)>=7){
     var node=pressed;pressed=null;Capture=false;BeginFiles(node);
@@ -58,7 +61,7 @@ partial class Studio {
   for(TreeNode n=root;n!=null;n=n.NextVisibleNode)if(!(n.Tag is string))yield return n.Tag;
  }
  object[] FileOrder(bool thumbnails){
-  if(thumbnails)return cards.Controls.Cast<Control>().Where(c=>c.Visible).Select(c=>c.Tag).ToArray();
+  if(thumbnails)return cards.Controls.Cast<Control>().Where(c=>c.Visible&&!(c.Tag is string)&&!(c.Tag is SceneBrush)).Select(c=>c.Tag).ToArray();
   return TreeFiles().ToArray();
  }
  void RefreshSelection(){
@@ -66,6 +69,7 @@ partial class Studio {
    n.BackColor=n==highlight?mint:selectedFiles.Contains(n.Tag)?active:ink;
    if(n.Tag is string)n.ForeColor=n==highlight?ink:n==root?mint:Color.FromArgb(255,211,130);
   }
+  hints.SetToolTip(tree,Ui.T("Assets")+" / "+browsePath);hints.SetToolTip(selection,Ui.T("Assets")+" / "+browsePath);
   selection.Text=selectedFiles.Count>1?selectedFiles.Count+Ui.T(" selected"):Ui.T("Assets")+(browsePath==""?"":"  /  "+browsePath)+(Resource() is string||Resource()==null?"":"   ›   "+Project.FileNameOf(Resource()));
   cards.Invalidate(true);tree.Invalidate();
  }
@@ -73,7 +77,7 @@ partial class Studio {
   if(settingPrimary)return;
   var item=Resource();selectedFiles.Clear();rangeOrigin=pendingSingle=null;
   if(item!=null&&!(item is string)){selectedFiles.Add(item);rangeOrigin=item;}
-  browsePath=Folder();FilterCards();RefreshSelection();
+  brushPath=browsePath=Folder();FilterCards();RefreshSelection();
  }
  void MakePrimary(object obj){
   var n=Nodes(root).FirstOrDefault(node=>Object.Equals(node.Tag,obj))??root;
@@ -87,7 +91,7 @@ partial class Studio {
   bool ctrl=!right&&(modifiers&Keys.Control)!=0,shift=!right&&(modifiers&Keys.Shift)!=0;
   if(shift){
    var list=FileOrder(fromCards);int a=Array.IndexOf(list,rangeOrigin),b=Array.IndexOf(list,obj);
-   if(a<0)a=b;
+   if(a<0){a=b;rangeOrigin=obj;}
    if(!ctrl)selectedFiles.Clear();
    if(a>=0&&b>=0)for(int i=Math.Min(a,b);i<=Math.Max(a,b);i++)selectedFiles.Add(list[i]);
    if(rangeOrigin==null)rangeOrigin=obj;
@@ -113,21 +117,32 @@ partial class Studio {
   var index=browsePath.LastIndexOf('/');
   string parent=index<0?"":browsePath.Substring(0,index);
   assetFilter.Clear();tree.SelectedNode=Nodes(root).First(n=>Object.Equals(n.Tag,parent));tree.SelectedNode.EnsureVisible();
-  NavigationChanged();tree.Focus();
+  NavigationChanged();cards.Focus();
  }
  bool AssetKeys(KeyEventArgs e){
   if(run!=null||bundle!=null||(!tree.ContainsFocus&&!cards.ContainsFocus))return false;
   if(e.Control&&e.KeyCode==Keys.A){SelectAllFiles(cards.ContainsFocus);return true;}
+  if(e.KeyData==(Keys.Control|Keys.C)){Safe(()=>CopyFiles(false));return true;}
+  if(e.KeyData==(Keys.Control|Keys.X)){Safe(()=>CopyFiles(true));return true;}
+  if(e.KeyData==(Keys.Control|Keys.V)){Safe(()=>PasteFiles(browsePath));return true;}
+  if(e.KeyData==(Keys.Control|Keys.D)){Safe(DuplicateFiles);return true;}
   if(e.KeyCode==Keys.Back||e.Alt&&e.KeyCode==Keys.Up){ParentFolder();return true;}
   if(e.Control&&e.Shift&&e.KeyCode==Keys.M){Safe(MoveChooser);return true;}
-  if(e.KeyCode==Keys.Delete){if(selectedFiles.Count==1)Safe(RemoveResource);return true;}
+  if(e.KeyCode==Keys.Delete){
+   if(selectedFiles.Count==1){
+    var folder=selectedFiles.First() as string;
+    if(folder!=null&&folder!="")Safe(()=>RemoveLibraryFolder(folder));
+    else Safe(RemoveResource);
+   }
+   return true;
+  }
   return false;
  }
  void MoveChooser(){
   if(selectedFiles.Count==0)return;
   using(var d=Config(Ui.T("Move to folder…"),360)){
    var list=Put(d,new ListBox{IntegralHeight=false},12,12,344,280);
-   list.Items.Add(Ui.T("Assets"));foreach(var path in p.Folders.OrderBy(v=>v))list.Items.Add(path);
+   list.Items.Add(Ui.T("Assets"));foreach(var path in LibraryPaths().OrderBy(v=>v))list.Items.Add(path);
    list.SelectedIndex=0;
    Action apply=()=>{MoveSelection(selectedFiles.ToArray(),list.SelectedIndex==0?"":(string)list.SelectedItem);d.Close();};
    Btn(d,Ui.T("Cancel"),12,307,128,d.Close);Btn(d,Ui.T("Move"),205,307,151,apply,true);
@@ -135,7 +150,7 @@ partial class Studio {
   }
  }
  void MoveSelection(object[] files,string dest){
-  if(files.Length==0||run!=null||dest==null||dest!=""&&!p.Folders.Contains(dest))return;
+  if(files.Length==0||run!=null||dest==null||dest!=""&&!LibraryPaths().Contains(dest))return;
   var entries=new HashSet<object>(p.Library());
   var names=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
   foreach(var obj in files){
@@ -175,6 +190,12 @@ partial class Studio {
   }
  }
  void LeaveTree(){scrollDrag.Stop();SetHighlight(null);}
+ readonly Timer gridScroll=new Timer{Interval=38};
+ void ScrollFilesAt(Point point){
+  if((moving==null&&draggedEntry==null)||!cards.ClientRectangle.Contains(point))return;
+  int dy=point.Y<25?-24:point.Y>cards.ClientSize.Height-25?24:0;
+  if(dy!=0)cards.AutoScrollPosition=new Point(0,Math.Max(0,-cards.AutoScrollPosition.Y+dy));
+ }
  void StageDrag(object obj){
   pendingSingle=null;
   if(!selectedFiles.Contains(obj))PressFile(obj,Keys.None,false,false);
@@ -183,14 +204,15 @@ partial class Studio {
  Action<IDataObject> simulatedDrop;
  void DragSelection(Control origin,TreeNode node){
   if(node==null||node.Tag is string||run!=null)return;
-  StageDrag(node.Tag);
+  StageDrag(node.Tag);gridScroll.Start();
   try{
    if(testing&&simulatedDrop!=null)simulatedDrop(new DataObject(node));
    else origin.DoDragDrop(node,DragDropEffects.Copy|DragDropEffects.Move);
   }
-  finally{LeaveTree();moving=null;pendingSingle=dragFile=null;}
+  finally{gridScroll.Stop();LeaveTree();moving=null;pendingSingle=dragFile=null;}
  }
  void StartBrowser(){
+  gridScroll.Tick+=delegate{ScrollFilesAt(cards.PointToClient(Cursor.Position));};FormClosed+=delegate{gridScroll.Dispose();};
   tree.DrawMode=TreeViewDrawMode.OwnerDrawText;
   tree.DrawNode+=(s,e)=>{
    if(e.Node==null||e.Bounds.Height<1)return;
@@ -224,11 +246,17 @@ partial class Studio {
   hints.SetToolTip(tree,Ui.T("Ctrl: toggle • Shift: range • Ctrl+A: all • Backspace: up"));
  }
  void HookCard(Control card,object obj){
-  card.ContextMenuStrip=tree.ContextMenuStrip;
+  HookWindows(card,()=>browsePath);card.ContextMenuStrip=tree.ContextMenuStrip;
+  var model=obj as Prefab;
+  if(model!=null){
+   DragEventHandler accept=(s,e)=>{if(run==null&&moving!=null&&moving.Any(o=>o is Source||o is Asset&&!((Asset)o).Audio))e.Effect=DragDropEffects.Copy;};
+   card.DragEnter+=accept;card.DragOver+=accept;
+   card.DragDrop+=(s,e)=>{if(moving!=null&&e.Effect==DragDropEffects.Copy)Safe(()=>DropIntoObject(model,moving.ToArray()));};
+  }
   card.MouseDown+=(s,e)=>{
    if(e.Button!=MouseButtons.Left&&e.Button!=MouseButtons.Right)return;
-   card.Focus();PressFile(obj,ModifierKeys,e.Button==MouseButtons.Right,true);
-   if(e.Button==MouseButtons.Left){dragFile=obj;dragStart=e.Location;}
+   if(freeMode||gridModeActive)ExitPaint();dragFile=null;var keys=ModifierKeys;card.Focus();PressFile(obj,keys,e.Button==MouseButtons.Right,true);
+   if(e.Button==MouseButtons.Left&&(keys&(Keys.Control|Keys.Shift))==0){dragFile=obj;dragStart=e.Location;}
   };
   card.MouseMove+=(s,e)=>{
    if(dragFile!=obj||e.Button!=MouseButtons.Left||Math.Abs(e.X-dragStart.X)+Math.Abs(e.Y-dragStart.Y)<8)return;

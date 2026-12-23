@@ -38,6 +38,58 @@ internal sealed class Gpu2D:IDisposable {
  IntPtr window,dc,context;
  int width,height,program,post,front,back,framebuffer,active;
  Bitmap surface;
+ IntPtr pixelBuffer;
+ // Front buffer comparisons use exact command values. Only read pixels that can have changed.
+ struct Stamp {
+  public int Texture;
+  public float X,Y,W,H,Angle,U,V,R,B,Red,Green,Blue,Alpha;
+  public bool Same(Stamp a){
+   return Texture==a.Texture&&X==a.X&&Y==a.Y&&W==a.W&&H==a.H&&Angle==a.Angle&&U==a.U&&V==a.V&&R==a.R&&B==a.B&&Red==a.Red&&Green==a.Green&&Blue==a.Blue&&Alpha==a.Alpha;
+  }
+ }
+ readonly List<Stamp> previousFrame=new List<Stamp>();
+ Stamp color,lighting;
+ int position,minX,minY,maxX,maxY;
+ bool invalidate=true,recording;
+ [DllImport("opengl32.dll")]static extern void glPixelStorei(int key,int value);
+ void PaintColor(float r,float g,float b,float a){
+  color.Red=r;color.Green=g;color.Blue=b;color.Alpha=a;glColor4f(r,g,b,a);
+ }
+ void Damage(Stamp s){
+  float dx=Math.Abs(s.W)*.5f+2,dy=Math.Abs(s.H)*.5f+2;
+  if(s.Angle!=0)dx=dy=dx+dy;
+  minX=Math.Min(minX,(int)Math.Floor(s.X-dx));minY=Math.Min(minY,(int)Math.Floor(s.Y-dy));
+  maxX=Math.Max(maxX,(int)Math.Ceiling(s.X+dx));maxY=Math.Max(maxY,(int)Math.Ceiling(s.Y+dy));
+ }
+ void Record(float x,float y,float w,float h,float angle,float u,float v,float r,float b){
+  if(position>=65536){invalidate=true;return;}
+  var stamp=color;stamp.Texture=active;stamp.X=x;stamp.Y=y;stamp.W=w;stamp.H=h;stamp.Angle=angle;
+  stamp.U=u;stamp.V=v;stamp.R=r;stamp.B=b;
+  if(position==previousFrame.Count){previousFrame.Add(stamp);Damage(stamp);}
+  else if(!previousFrame[position].Same(stamp)){
+   Damage(previousFrame[position]);Damage(stamp);previousFrame[position]=stamp;
+  }
+  position++;
+ }
+ void Transfer(){
+  for(int i=position;i<previousFrame.Count;i++)Damage(previousFrame[i]);
+  previousFrame.RemoveRange(position,previousFrame.Count-position);
+  if(invalidate||Shader!="return color;"){
+   glReadPixels(0,0,width,height,32993,33639,pixelBuffer);
+  }else{
+   int x=Math.Max(0,minX),y=Math.Max(0,minY),w=Math.Min(width,maxX)-x,h=Math.Min(height,maxY)-y;
+   if(w>0&&h>0){
+    glPixelStorei(3330,width);
+    try{glReadPixels(x,y,w,h,32993,33639,IntPtr.Add(pixelBuffer,(y*width+x)*4));}
+    finally{glPixelStorei(3330,0);}
+   }
+  }
+  invalidate=position>=65536;
+ }
+ void ReleaseSurface(){
+  if(surface!=null){surface.Dispose();surface=null;}
+  if(pixelBuffer!=IntPtr.Zero){Marshal.FreeHGlobal(pixelBuffer);pixelBuffer=IntPtr.Zero;}
+ }
  readonly Dictionary<Bitmap,long> sizes=new Dictionary<Bitmap,long>();
  readonly Queue<Bitmap> order=new Queue<Bitmap>();
  long allocated;
@@ -116,7 +168,13 @@ internal sealed class Gpu2D:IDisposable {
    Proc<Generate>("GenFramebuffers")(1,out framebuffer);Proc<Pair>("BindFramebuffer")(Frame,framebuffer);
    program=Compile(@"uniform sampler2D sprite;
 uniform vec4 light;
-vec4 material(vec4 color,vec2 uv){"+shader+@"}
+uniform vec4 info;
+#define TIME info.x
+#define SCREEN info.yz
+vec4 material(vec4 color,vec2 uv){
+#line 1
+"+shader+@"
+}
 void main(){
  vec4 c=texture2D(sprite,gl_TexCoord[0].xy)*gl_Color;
  float f=light.z>0.0 ? light.w+max(0.0,1.0-distance(gl_FragCoord.xy,light.xy)/light.z) : 1.0;
@@ -137,7 +195,7 @@ void main(){
  void Bind(){if(context==IntPtr.Zero||!wglMakeCurrent(dc,context))throw new InvalidOperationException("OpenGL context");}
  void Unbind(){wglMakeCurrent(IntPtr.Zero,IntPtr.Zero);}
  public void Dispose(){
-  if(surface!=null)surface.Dispose();
+  ReleaseSurface();
   if(context!=IntPtr.Zero){Unbind();wglDeleteContext(context);context=IntPtr.Zero;}
   if(dc!=IntPtr.Zero){ReleaseDC(window,dc);dc=IntPtr.Zero;}
   if(window!=IntPtr.Zero){DestroyWindow(window);window=IntPtr.Zero;}
@@ -153,6 +211,7 @@ void main(){
  void Batch(Bitmap bmp){
   int id;
   if(!textures.TryGetValue(bmp,out id)){
+   invalidate=true;
    End();var data=bmp.LockBits(new Rectangle(Point.Empty,bmp.Size),ImageLockMode.ReadOnly,PixelFormat.Format32bppPArgb);
    try{id=Texture(bmp.Width,bmp.Height,data.Scan0);}finally{bmp.UnlockBits(data);}
    long cost=4L*bmp.Width*bmp.Height;
@@ -168,6 +227,7 @@ void main(){
   glTexCoord2f(u,v);glVertex2f(x+a*cos-b*sin,y+a*sin+b*cos);
  }
  void Quad(float x,float y,float w,float h,float angle,float u,float v,float r,float b){
+  if(recording)Record(x,y,w,h,angle,u,v,r,b);
   float c=(float)Math.Cos(angle*Math.PI/180),s=(float)Math.Sin(angle*Math.PI/180);
   Vertex(x,y,-w/2,-h/2,c,s,u,v);Vertex(x,y,w/2,-h/2,c,s,r,v);
   Vertex(x,y,w/2,h/2,c,s,r,b);Vertex(x,y,-w/2,h/2,c,s,u,b);
@@ -183,8 +243,10 @@ void main(){
    int w=(int)(2*v.HalfX),h=(int)(2*v.HalfY);
    if(w<=0||h<=0||w>8192||h>8192)throw new InvalidOperationException("Unsupported surface size");
    if(width!=w||height!=h){
-    if(surface!=null){surface.Dispose();glDeleteTextures(1,ref front);glDeleteTextures(1,ref back);}
-    width=w;height=h;surface=new Bitmap(w,h,PixelFormat.Format32bppPArgb);
+    invalidate=true;
+    if(surface!=null){ReleaseSurface();glDeleteTextures(1,ref front);glDeleteTextures(1,ref back);}
+    width=w;height=h;pixelBuffer=Marshal.AllocHGlobal(checked(w*h*4));
+    surface=new Bitmap(w,h,w*4,PixelFormat.Format32bppPArgb,pixelBuffer);
     front=Texture(w,h,IntPtr.Zero);back=Texture(w,h,IntPtr.Zero);
    }
    Calls=0;glViewport(0,0,w,h);glLoadIdentity();glOrtho(0,w,0,h,-1,1);
@@ -192,7 +254,12 @@ void main(){
    var objects=scene.OrderForDisplay(scene.run??scene.current.Items);
    var follow=String.IsNullOrEmpty(opt.Follow)?null:objects.FirstOrDefault(o=>o.Name==opt.Follow);
    var light=v.Screen(follow==null?new PointF(opt.LightX,opt.LightY):new PointF(follow.X,follow.Y));
+   position=0;minX=w;minY=h;maxX=maxY=0;recording=true;
+   var settings=new Stamp{X=light.X,Y=light.Y,W=opt.Radius*v.K,H=opt.Ambient,U=opt.Exposure,V=opt.Vignette};
+   if(!lighting.Same(settings))invalidate=true;
+   lighting=settings;
    vector(location(program,"light"),light.X,light.Y,opt.Radius*v.K,opt.Ambient);
+   vector(location(program,"info"),(float)(clock.Elapsed.TotalSeconds%3600),w,h,0);
    var maps=scene.current.Maps.OrderBy(m=>m.Number).ToArray();int index=0;
    scene.cellsDrawn=0;
    foreach(var o in scene.Visible(v)){
@@ -201,7 +268,9 @@ void main(){
     if(!o.ActiveInHierarchy||layer!=null&&!layer.Visible)continue;
     var shift=scene.LayerShift(layer,v);var pos=v.Screen(new PointF(o.X+shift.X,o.Y+shift.Y));
     float sizeX=o.Width*v.K,sizeY=o.Height*v.K,rad=(sizeX+sizeY)/2;
-    if(pos.X+rad<0||pos.Y+rad<0||pos.X-rad>w||pos.Y-rad>h){scene.culledCount++;continue;}
+    float margin=opt.Shadows?12*v.K+1:1;
+    float rx=(o.Rotation==0?sizeX*.5f:rad)+margin,ry=(o.Rotation==0?sizeY*.5f:rad)+margin;
+    if(pos.X+rx<0||pos.Y+ry<0||pos.X-rx>w||pos.Y-ry>h){scene.culledCount++;continue;}
     var frame=o.CurrentFrame;Asset asset;
     if(frame==null||!scene.mediaById.TryGetValue(frame.AssetId,out asset))asset=scene.p.Assets[o.Art];
     var img=asset.Image;var src=frame==null?new Rectangle(Point.Empty,img.Size):frame.Region(img);
@@ -211,10 +280,10 @@ void main(){
     Batch(img);
     if(opt.Shadows&&o.Material!="Unlit"){
      float dx=pos.X-light.X,dy=pos.Y-light.Y,scale=12*v.K/Math.Max(1,(float)Math.Sqrt(dx*dx+dy*dy));
-     glColor4f(0,0,0,alpha*.5f);Quad(pos.X+dx*scale,pos.Y+dy*scale,sizeX,sizeY,o.Rotation,u,t,r,b);
+     PaintColor(0,0,0,alpha*.5f);Quad(pos.X+dx*scale,pos.Y+dy*scale,sizeX,sizeY,o.Rotation,u,t,r,b);
     }
     var tint=Color.White;if(!String.IsNullOrEmpty(o.Material)&&o.Material.StartsWith("#"))tint=ColorTranslator.FromHtml(o.Material);
-    glColor4f(tint.R/255f*alpha,tint.G/255f*alpha,tint.B/255f*alpha,alpha);
+    PaintColor(tint.R/255f*alpha,tint.G/255f*alpha,tint.B/255f*alpha,alpha);
     Quad(pos.X,pos.Y,sizeX,sizeY,o.Rotation,u,t,r,b);scene.drawnCount++;
    }
    while(index<maps.Length)Map(scene,v,maps[index++]);
@@ -223,15 +292,18 @@ void main(){
     use(0);glBegin(7);active=-1;Calls++;
     for(int i=0;i<Math.Min(2048,opt.Particles);i++){
      float age=(float)((clock.Elapsed.TotalSeconds*.7+i*.618)%1),a=(1-age)*.9f;
-     glColor4f(a,a*.69f,a*.25f,a);
+     PaintColor(a,a*.69f,a*.25f,a);
      Quad(light.X+(float)Math.Sin(i*5.3)*age*80*v.K,light.Y-age*130*v.K,5*v.K,5*v.K,age*90,0,0,1,1);
     }
     End();
    }
-   glDisable(3042);Target(back);use(post);vector(location(post,"grade"),opt.Exposure,opt.Vignette,0,0);
+   recording=false;glDisable(3042);
+   if(opt.Exposure!=1f||opt.Vignette!=0f){
+   Target(back);use(post);vector(location(post,"grade"),opt.Exposure,opt.Vignette,0,0);
    glBindTexture(Tex,front);glBegin(7);active=front;Calls++;Quad(w*.5f,h*.5f,w,h,0,0,0,1,1);End();
-   var pixels=surface.LockBits(new Rectangle(0,0,w,h),ImageLockMode.WriteOnly,PixelFormat.Format32bppPArgb);
-   try{glReadPixels(0,0,w,h,32993,5121,pixels.Scan0);}finally{surface.UnlockBits(pixels);}
+   }
+   Transfer();
+
    int error=glGetError();if(error!=0)throw new InvalidOperationException("GL error "+error);
    return surface;
   }finally{End();Unbind();}
@@ -243,7 +315,7 @@ void main(){
   foreach(var cell in map.Area(rect.Left-shift.X,rect.Top-shift.Y,rect.Right-shift.X,rect.Bottom-shift.Y)){
    var image=scene.mediaById[cell.Image].Image;var src=cell.Region(image);
    var pos=v.Screen(new PointF((cell.X+.5f)*n+shift.X,(cell.Y+.5f)*n+shift.Y));
-   Batch(image);glColor4f(alpha,alpha,alpha,alpha);
+   Batch(image);PaintColor(alpha,alpha,alpha,alpha);
    Quad(pos.X,pos.Y,n*v.K,n*v.K,cell.Turns*90,src.X/(float)image.Width,src.Y/(float)image.Height,src.Right/(float)image.Width,src.Bottom/(float)image.Height);scene.cellsDrawn++;
   }
  }

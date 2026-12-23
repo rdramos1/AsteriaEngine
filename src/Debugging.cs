@@ -71,6 +71,20 @@ partial class Studio {
   var state=g.Save();g.ResetTransform();g.ResetClip();
   string info=(paused?Ui.T("PAUSED    F6 resume    F7 step"):Ui.T("PLAY    F6 pause    F9 console"))+"     #"+frameNumber;
   if(showStats)info+=string.Format(Ui.T("\n{0:0.0} fps   •   logic {1:0.00} ms   •   draw {2:0.00} ms\n{3} objects   •   {4} scripts   •   {5} events\n{6} pairs tested   •   {7} contacts"),avgDt>0?1/avgDt:0,lastLogic,lastPaint,run.Count,live.Count,eventCount,physicsChecks,physicsContacts);
+  if(showStats){
+   info+="\n"+drawing.Backend.Split('/')[0]+"  •  "+drawing.Candidates+BF(" candidates"," candidatos")+"  •  "+drawnCount+BF(" drawn"," desenhados");
+   var target=gameCamera==null?null:gameCamera.Target;
+   if(target!=null){
+    info+="\n"+target.Name+"  X "+target.X+"  Y "+target.Y;
+    foreach(var hit in priorHits.Keys){
+     if(hit.Trigger||hit.A!=target&&hit.B!=target)continue;
+     var other=hit.A==target?hit.B:hit.A;
+     info+="\n"+BF("Contact: ","Contato: ")+(other!=null?other.Name+" @ "+other.X+", "+other.Y+"   L"+other.Layer:
+      hit.Plane!=null?hit.Plane.Name+" ["+hit.X+", "+hit.Y+"]   L"+hit.Plane.Number:BF("Scene boundary","Limite da cena"));
+     break;
+    }
+   }
+  }
   if(showStats&&consoleLines.Count!=0)info+="\n"+consoleLines.Last();
   int width=Math.Min(view.ClientSize.Width-20,400);
   if(width>0){

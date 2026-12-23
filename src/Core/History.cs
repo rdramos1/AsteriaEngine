@@ -15,7 +15,7 @@ public partial class Asset {
  internal Asset Header(){
   var h=(Asset)MemberwiseClone();
   h.Image=null;
-  h.Data=null;
+  h.Data=null;h.derived=null;
   return h;
  }
 }
@@ -57,6 +57,7 @@ public partial class Project {
   foreach(var s in Scenes){
    if(s==null||s.Width<128||s.Width>8192||s.Height<128||s.Height>8192)
     throw new InvalidDataException("Scene dimensions must be 128 to 8192 pixels.");
+   if(s.InfiniteWorld)s.CheckChunks();
    foreach(var o in s.Items)CheckItem(o);
   }
   CheckExtensions();
@@ -124,7 +125,7 @@ sealed class EditState {
   Selection=selection;Summary=summary;
   Media=p.Assets.Select(a=>a.Data).ToArray();
   using(var stream=new MemoryStream()){
-   Project.Codec.Serialize(stream,p.Headers());
+   using(var writer=XmlWriter.Create(stream,new XmlWriterSettings{Indent=false,Encoding=new System.Text.UTF8Encoding(false)}))Project.Codec.Serialize(writer,p.Headers());
    Xml=stream.ToArray();
   }
  }
@@ -136,6 +137,8 @@ sealed class EditState {
   if(decode)result.DecodeAll();
   return result;
  }
+ // Art edited in another program is not an undo step: every state keeps the new file.
+ internal void Swap(byte[] old,byte[] next){for(int i=0;i<Media.Length;i++)if(Media[i]==old)Media[i]=next;}
  internal bool Same(EditState other){
   return other!=null&&other.Media.SequenceEqual(Media)&&Xml.SequenceEqual(other.Xml);
  }
@@ -153,6 +156,7 @@ sealed class Timeline {
  internal bool CanRedo{get{return index+1<states.Count;}}
  internal EditState Current{get{return index<0?null:states[index];}}
  internal bool Dirty{get{return saved!=Current;}}
+ internal void Swap(byte[] old,byte[] next){foreach(var s in states)s.Swap(old,next);}
  internal void Clean(){saved=Current;}
  internal void ForgetSaved(){saved=null;}
  internal void Reset(Project project,int sel){

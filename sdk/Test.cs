@@ -21,11 +21,28 @@ class Test {
  }
  static void Check(bool value,string label){if(!value)throw new Exception(label);Console.WriteLine("OK "+label);}
  [STAThread] static int Main(string[] args){
+  using(var testUi=new Canvas2D()){
+   var parent=new Widget{Name="Top",Kind=WidgetKind.Panel,Anchor=Anchor2D.StretchTop,Left=10,Right=10,Height=60};
+   var child=new Widget{Name="Child",Anchor=Anchor2D.Right,X=-8};
+   testUi.Widgets.Add(parent);testUi.Widgets.Add(child);testUi.SetParent(child,parent);
+   var sz=new Size(1920,1080);var bounds=testUi.Bounds(child,sz);
+   int clicks=0;testUi.Click+=w=>clicks++;
+   var point=Point.Round(new PointF(bounds.X+20,bounds.Y+20));
+   testUi.Pointer(point,sz,true);testUi.Pointer(point,sz,false);
+   parent.Visible=false;testUi.Pointer(point,sz,true);testUi.Pointer(point,sz,false);
+   Check(clicks==1&&bounds.Right==1884,"SDK nested scaler, inherited visibility and button click");
+  }
   Check(typeof(Behaviour).Assembly.GetType("Studio")==null,"Editor-free DLL");
   var p=new Project();p.Scenes.Add(new Scene{Name="A",Width=320,Height=180});p.Scenes.Add(new Scene{Name="B"});
   using(var img=new Bitmap(16,16))using(var g=Graphics.FromImage(img))using(var data=new MemoryStream()){
    g.Clear(Color.Cyan);img.Save(data,ImageFormat.Png);p.Add("blue.png",data.ToArray(),false);
   }
+  var foliage=new SceneBrush{Layer=7,PreventOverlap=true,MinimumDistance=18,Density=75};
+  foliage.AddSheet(p.Assets[0],2,1);
+  var leaf=foliage.Variants[0];leaf.Pivot=BrushPivot.BottomCenter;leaf.OccupancyRadius=11;leaf.Weight=3;
+  p.Scenes[0].SetYSorting(7,true);
+  var tree=leaf.Create(p,foliage,40,70);
+  Check(tree.SortY==70&&tree.Y==62&&tree.OccupancyRadius==11&&foliage.Probability(leaf)==.75,"SDK independent footprint, anchored placement and probability");
   var hero=p.Place(0,20,90,16,16,1,null);hero.Name="Hero";hero.CameraTarget=hero.Collidable=true;
   var coin=p.Place(0,70,90,16,16,1,null);coin.Name="Coin";coin.IsTrigger=coin.Collidable=true;
   var wall=p.Place(0,140,90,16,48,1,null);wall.Name="Wall";wall.Collidable=true;

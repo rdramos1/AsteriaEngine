@@ -12,8 +12,8 @@ public partial class Scene {
 }
 namespace Asteria {
  public enum WidgetKind{Button,Text,Image,Bar,Panel}
- public enum Anchor2D{TopLeft,Top,TopRight,Left,Center,Right,BottomLeft,Bottom,BottomRight}
- public sealed class Widget {
+ public enum Anchor2D{TopLeft,Top,TopRight,Left,Center,Right,BottomLeft,Bottom,BottomRight,StretchTop,StretchMiddle,StretchBottom,StretchLeft,StretchCenter,StretchRight,StretchAll}
+ public sealed partial class Widget {
   public string Name{get;set;}
   public WidgetKind Kind{get;set;}
   public Anchor2D Anchor{get;set;}
@@ -29,6 +29,7 @@ namespace Asteria {
   public Widget(){Name="Button";Text="Play";Visible=true;Width=160;Height=46;FontSize=18;Value=.75f;Tint="#7261dd";}
   public RectangleF Bounds(Size size){
    float scale=Math.Min(size.Width/960f,size.Height/540f);
+   if(StretchX||StretchY||PivotX>=0||PivotY>=0)return Rect(new RectangleF(Point.Empty,size),scale);
    int index=(int)Anchor;
    float x=(index%3)*.5f,y=(index/3)*.5f;
    float w=Math.Max(1,Width)*scale,h=Math.Max(1,Height)*scale;
@@ -37,7 +38,7 @@ namespace Asteria {
   public override string ToString(){return Name;}
   public Widget Copy(){return (Widget)MemberwiseClone();}
  }
- public sealed class Canvas2D:IDisposable {
+ public sealed partial class Canvas2D:IDisposable {
   public string Name="Canvas";
   public bool Created;
   public override string ToString(){return "▣   "+Name;}
@@ -47,11 +48,11 @@ namespace Asteria {
   PrivateFontCollection fonts;IntPtr bytes;
   Widget hover,pressed;
   public event Action<Widget> Click,Enter,Leave;
-  public Canvas2D Copy(){return new Canvas2D{Name=Name,Created=Created,Widgets=Widgets.Select(w=>w.Copy()).ToList(),Menu=Menu,FontData=FontData};}
+  public Canvas2D Copy(){return new Canvas2D{ReferenceWidth=ReferenceWidth,ReferenceHeight=ReferenceHeight,ScaleMode=ScaleMode,Match=Match,Name=Name,Created=Created,Widgets=Widgets.Select(w=>w.Copy()).ToList(),Menu=Menu,FontData=FontData};}
   public Widget Find(string name){return Widgets.FirstOrDefault(w=>w.Name==name);}
-  bool Active(Widget w){return w.Visible&&(string.IsNullOrEmpty(w.Menu)||w.Menu==Menu);}
+  bool Active(Widget w){return IsVisible(w);}
   public void Pointer(Point point,Size size,bool down){
-   var hit=Widgets.LastOrDefault(w=>Active(w)&&w.Kind==WidgetKind.Button&&w.Bounds(size).Contains(point));
+   var hit=Widgets.LastOrDefault(w=>Active(w)&&w.Kind==WidgetKind.Button&&Bounds(w,size).Contains(point));
    if(hover!=hit){if(hover!=null&&Leave!=null)Leave(hover);hover=hit;if(hit!=null&&Enter!=null)Enter(hit);}
    if(down)pressed=hit;
    else if(pressed!=null){
@@ -71,11 +72,11 @@ namespace Asteria {
   public void Draw(Graphics g,Size size,Project project){
    foreach(var w in Widgets){
     if(!Active(w))continue;
-    var box=w.Bounds(size);
+    var box=Bounds(w,size);
     Color color=Color.SlateBlue;try{color=ColorTranslator.FromHtml(w.Tint);}catch(ArgumentException){}
     if(w.Kind==WidgetKind.Image){
      var asset=project.Assets.FirstOrDefault(a=>a.ResourceId==w.ImageId||a.Name==w.ImageId);
-     if(asset!=null&&asset.Image!=null)g.DrawImage(asset.Image,box);continue;
+     if(asset!=null&&!asset.Audio&&asset.Image!=null)g.DrawImage(asset.Image,box);continue;
     }
     if(w.Kind==WidgetKind.Bar){
      g.FillRectangle(Brushes.Black,box);
@@ -84,7 +85,7 @@ namespace Asteria {
      using(var brush=new SolidBrush(w==pressed?Color.MidnightBlue:w==hover?Color.MediumPurple:color))g.FillRectangle(brush,box);
     }
     if(!string.IsNullOrEmpty(w.Text)){
-     using(var font=new Font(Typeface(),Math.Max(1,Math.Min(1024,w.FontSize*Math.Min(size.Width/960f,size.Height/540f))),GraphicsUnit.Pixel))
+     using(var font=new Font(Typeface(),Math.Max(1,Math.Min(1024,w.FontSize*Scale(size))),GraphicsUnit.Pixel))
      using(var format=new StringFormat{Alignment=StringAlignment.Center,LineAlignment=StringAlignment.Center})
      using(var ink=new SolidBrush(w.Kind==WidgetKind.Text?color:Color.White))g.DrawString(w.Text,font,ink,box,format);
     }

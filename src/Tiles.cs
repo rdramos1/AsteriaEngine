@@ -11,25 +11,75 @@ partial class Studio {
  TilePlane paintMap;
  TileCell brush;
  string lastPlane;
- bool stroking,erase,rectangleStroke,mapTouched;
+ bool stroking,erase,rectangleStroke,mapTouched,circleStroke;
+ int areaStrokeRadius;
+ const int TileAreaStrokeLimit=65536;
+ HashSet<Point> areaStrokeCells;
+
+ int DiskSpan(int radius,int offset){
+  return (int)Math.Sqrt(radius*radius-offset*offset);
+ }
+ void StampAreaTiles(Point center){
+  int radius=areaStrokeRadius;
+  for(int dy=-radius;dy<=radius;dy++){
+   int span=DiskSpan(radius,dy);
+   for(int dx=-span;dx<=span;dx++){
+    var cell=new Point(center.X+dx,center.Y+dy);
+    if(!Inside(cell)||!areaStrokeCells.Add(cell))continue;
+    Stamp(cell.X,cell.Y);
+    if(areaStrokeCells.Count==TileAreaStrokeLimit){
+     EndStroke();
+     Message(BF("Stroke limit reached. Start another stroke to continue.","Limite da pincelada atingido. Comece outra para continuar."));
+     return;
+    }
+   }
+  }
+ }
+ int CircleCells(){
+  double dx=(double)lastCell.X-strokeOrigin.X,dy=(double)lastCell.Y-strokeOrigin.Y;
+  return (int)Math.Min(1000000,Math.Round(Math.Sqrt(dx*dx+dy*dy)));
+ }
+ void FillConnected(Point start){
+  var original=paintMap.Get(start.X,start.Y);
+  if(original==null&&erase)return;
+  // An infinite world has no walls. The bucket stops at what is on the screen.
+  var limit=Rectangle.Empty;
+  if(original==null&&scene.InfiniteWorld){
+   var clip=Viewport().Clip;int s=paintMap.Size;limit=Rectangle.FromLTRB((int)Math.Floor(clip.Left/s),(int)Math.Floor(clip.Top/s),(int)Math.Ceiling(clip.Right/s),(int)Math.Ceiling(clip.Bottom/s));
+   Message(BF("The bucket filled only what is on the screen.","O balde encheu só o que está na tela."));
+  }
+  var visited=new HashSet<Point>();var cells=new List<Point>();var queue=new Queue<Point>();queue.Enqueue(start);
+  while(queue.Count!=0){
+   var pt=queue.Dequeue();if(!Inside(pt)||!limit.IsEmpty&&!limit.Contains(pt)||!visited.Add(pt))continue;
+   var t=paintMap.Get(pt.X,pt.Y);
+   if(original==null?t!=null:t==null||!SameGround(original,t))continue;
+   cells.Add(pt);
+   if(cells.Count>65536){Message(Ui.T("Selection too large. Paint up to 65,536 tiles at a time."));return;}
+   queue.Enqueue(new Point(pt.X-1,pt.Y));queue.Enqueue(new Point(pt.X+1,pt.Y));
+   queue.Enqueue(new Point(pt.X,pt.Y-1));queue.Enqueue(new Point(pt.X,pt.Y+1));
+  }
+  if(original==null&&paintMap.Cells.Count+cells.Count>65536){Message(Ui.T("   This map holds up to 65,536 tiles."));return;}
+  foreach(var pt in cells)Stamp(pt.X,pt.Y);
+ }
  Point mouseCell,strokeOrigin,lastCell;
  bool Painting{get{return paintMap!=null&&run==null;}}
  Button paintButton;
  int cellsDrawn;
  void PrepareMaps(ContextMenuStrip world){
-  Command(world,Ui.T("Paint tilemap…"),PaintDialog,"B");
   Command(world,Ui.T("Stop painting"),ExitPaint,"Esc",()=>Painting);
-  paintButton=Btn(bar,Ui.T("Tiles"),380,7,78,PaintDialog);
+  paintButton=Btn(bar,Ui.T("Tiles"),286,4,69,PaintDialog);
   hints.SetToolTip(paintButton,Ui.T("Choose a brush and map (B). Esc exits paint mode."));
  }
  void LayoutMaps(){
-  paintButton.Visible=bar.Width>=621;
-  paintButton.Left=385;
-  scaleInfo.Visible=bar.Width>750;
+  paintButton.Visible=false;
+  paintButton.Left=286;
+  scaleInfo.Visible=bar.Width>600;
  }
  void ExitPaint(){
-  FinishFree();freeMode=gridModeActive=false;ClearMarks();
+  PaintTools(false);
+  regionActive=false;occupied=null;FinishFree();freeMode=gridModeActive=false;ClearMarks();
   EndStroke();
+  autoPaint=armedObject=null;if(objectsReady)objectTree.Invalidate();SyncPaintBar();
   paintMap=null;view.Cursor=Cursors.Default;
   if(paintButton!=null){paintButton.Text=Ui.T("Tiles");paintButton.BackColor=tile;paintButton.ForeColor=Color.WhiteSmoke;}
   view.Invalidate();
@@ -39,6 +89,7 @@ partial class Studio {
   freeMode=gridModeActive=false;paintMap=map;brush=style.Copy();lastPlane=map.Id;
   paintButton.BackColor=mint;paintButton.ForeColor=ink;paintButton.Text=Ui.T("Brush");
   view.Cursor=Cursors.Cross;view.Focus();
+  SyncGallery();PaintTools(true);
   Message(Ui.T("Brush • ")+map.Name+Ui.T(" • Layer ")+map.Number+Ui.T("  /  Left paints • Right erases • Shift rectangle • Ctrl samples • R rotates • Esc exits"));
   view.Invalidate();
  }
@@ -47,19 +98,22 @@ partial class Studio {
   return new Point((int)Math.Floor(world.X/paintMap.Size),(int)Math.Floor(world.Y/paintMap.Size));
  }
  bool Inside(Point pos){
+  if(scene.InfiniteWorld)return Math.Abs((long)pos.X*paintMap.Size)<=8388608&&Math.Abs((long)pos.Y*paintMap.Size)<=8388608;
   return pos.X>=0&&pos.Y>=0&&pos.X*paintMap.Size<W&&pos.Y*paintMap.Size<H;
  }
  void Stamp(int x,int y){
   if(!Inside(new Point(x,y)))return;
-  if(!erase&&paintMap.Cells.Count>=65536&&paintMap.Get(x,y)==null){note.Text=Ui.T("   This map holds up to 65,536 tiles.");return;}
-  if(paintMap.Set(x,y,erase?null:RandomTile()))mapTouched=true;
+  if(!erase&&paintMap.Cells.Count>=(scene.InfiniteWorld?4000000:65536)&&paintMap.Get(x,y)==null){note.Text=scene.InfiniteWorld?BF("Tile capacity reached.","Limite de blocos atingido."):Ui.T("   This map holds up to 65,536 tiles.");return;}
+  if(autoPaint!=null){StampAuto(x,y);return;}
+  var style=erase?null:RandomTile();if(!erase&&style==null)return;
+  if(paintMap.Set(x,y,style)){mapTouched=true;p.RetileAround(scene,paintMap,x,y);}
  }
  void StrokeLine(Point a,Point b){
   int dx=Math.Abs(b.X-a.X),dy=-Math.Abs(b.Y-a.Y);
   int sx=a.X<b.X?1:-1,sy=a.Y<b.Y?1:-1,err=dx+dy;
   for(;;){
-   Stamp(a.X,a.Y);
-   if(a==b)break;
+   if(areaStrokeCells==null)Stamp(a.X,a.Y);else StampAreaTiles(a);
+   if(!stroking||a==b)break;
    int e=2*err;
    if(e>=dy){err+=dy;a.X+=sx;}
    if(e<=dx){err+=dx;a.Y+=sy;}
@@ -74,22 +128,35 @@ partial class Studio {
   if(!Inside(mouseCell))return true;
   if(((testing?Keys.None:ModifierKeys)&Keys.Control)!=0){
    var value=paintMap.Get(mouseCell.X,mouseCell.Y);
+   if(autoPaint!=null){
+    // Pick what is on top, on any storey.
+    var seen=scene.Maps.Where(m=>m.Size==paintMap.Size).Reverse().Select(m=>m.Get(mouseCell.X,mouseCell.Y)).FirstOrDefault(AutoTile.IsAuto);if(seen!=null)value=seen;
+    if(value!=null&&AutoTile.Owns(value,autoPaint.Id)&&autoPaint.AutoTile.High!=null){SetAutoLevel(value.Part==0?0:value.Part<=HighGround.Cliff?1:2);return true;}
+    var other=value==null?null:p.Prefabs.Find(m=>AutoTile.Owns(value,m.Id));if(other!=null&&other!=autoPaint)ArmObject(other);return true;
+   }
    if(value!=null){gridModeActive=false;brush=value.Copy();Message(Ui.T("Sample copied • ")+mediaById[brush.Image].Name);}
    return true;
   }
   erase=e.Button==MouseButtons.Right;
-  rectangleStroke=((testing?Keys.None:ModifierKeys)&Keys.Shift)!=0;
+  if(autoPaint!=null&&autoLevel==2){if(StampRamp(mouseCell.X,mouseCell.Y))Track(erase?BF("Remove ramp","Tirar rampa"):BF("Ramp","Rampa"));view.Invalidate();return true;}
+  var tool=((testing?Keys.None:ModifierKeys)&Keys.Shift)!=0?TileTool.Rectangle:(TileTool)tileTool.SelectedIndex;
+  circleStroke=tool==TileTool.Circle;rectangleStroke=tool==TileTool.Rectangle||circleStroke;
+  if(tool==TileTool.Bucket){stroking=true;mapTouched=false;try{FillConnected(mouseCell);}finally{EndStroke();}return true;}
   stroking=true;mapTouched=false;
   strokeOrigin=lastCell=mouseCell;
   if(!testing)view.Capture=true;
-  if(!rectangleStroke)Stamp(mouseCell.X,mouseCell.Y);
+  if(tool==TileTool.AreaBrush){
+   areaStrokeRadius=(int)tileRadius.Value;
+   areaStrokeCells=new HashSet<Point>();
+   StampAreaTiles(mouseCell);
+  }else if(!rectangleStroke)Stamp(mouseCell.X,mouseCell.Y);
   view.Invalidate();return true;
  }
  bool PaintMove(MouseEventArgs e){
   if(!Painting)return false;
   mouseCell=Cell(e.Location);
   if(stroking){
-   var end=new Point(Math.Max(0,Math.Min((W-1)/paintMap.Size,mouseCell.X)),Math.Max(0,Math.Min((H-1)/paintMap.Size,mouseCell.Y)));
+   var end=scene.InfiniteWorld?mouseCell:new Point(Math.Max(0,Math.Min((W-1)/paintMap.Size,mouseCell.X)),Math.Max(0,Math.Min((H-1)/paintMap.Size,mouseCell.Y)));
    if(!rectangleStroke)StrokeLine(lastCell,end);
    lastCell=end;
   }
@@ -101,25 +168,48 @@ partial class Studio {
   if(rectangleStroke&&paintMap!=null){
    int x0=Math.Min(lastCell.X,strokeOrigin.X),x1=Math.Max(lastCell.X,strokeOrigin.X);
    int y0=Math.Min(lastCell.Y,strokeOrigin.Y),y1=Math.Max(lastCell.Y,strokeOrigin.Y);
+   int radius=circleStroke?CircleCells():0;
+   if(circleStroke){x0=strokeOrigin.X-radius;x1=strokeOrigin.X+radius;y0=strokeOrigin.Y-radius;y1=strokeOrigin.Y+radius;}
    if((long)(x1-x0+1)*(y1-y0+1)>65536)Message(Ui.T("Selection too large. Paint up to 65,536 tiles at a time."));
-   else for(int y=y0;y<=y1;y++)for(int x=x0;x<=x1;x++)Stamp(x,y);
+   else for(int y=y0;y<=y1;y++)for(int x=x0;x<=x1;x++)if(!circleStroke||(x-strokeOrigin.X)*(x-strokeOrigin.X)+(y-strokeOrigin.Y)*(y-strokeOrigin.Y)<=radius*radius)Stamp(x,y);
   }
-  rectangleStroke=false;
+  circleStroke=rectangleStroke=false;areaStrokeCells=null;
   if(mapTouched){mapTouched=false;Track(erase?Ui.T("Erase tiles"):Ui.T("Paint tiles"));}
   view.Invalidate();
  }
  void PaintOverlay(Graphics g){
   if(!Painting)return;
-  int s=paintMap.Size;
+  int s=paintMap.Size;DrawAutoGhost(g);
   var clip=Viewport().Clip;
-  int minX=Math.Max(0,(int)(clip.Left/s)),minY=Math.Max(0,(int)(clip.Top/s));
+  int minX=(int)Math.Floor(clip.Left/s),minY=(int)Math.Floor(clip.Top/s);
   if(s*Zoom>5)using(var pen=new Pen(Color.FromArgb(64,226,228,247),1/Zoom)){
-   for(int x=minX*s;x<W&&x<clip.Right;x+=s)g.DrawLine(pen,x,0,x,H);
-   for(int y=minY*s;y<H&&y<clip.Bottom;y+=s)g.DrawLine(pen,0,y,W,y);
+   for(int x=minX*s;x<clip.Right;x+=s)g.DrawLine(pen,x,clip.Top,x,clip.Bottom);
+   for(int y=minY*s;y<clip.Bottom;y+=s)g.DrawLine(pen,clip.Left,y,clip.Right,y);
   }
-  using(var fill=new SolidBrush(Color.FromArgb(70,Color.OrangeRed))){
+  if(autoPaint==null)using(var fill=new SolidBrush(Color.FromArgb(70,Color.OrangeRed))){
    foreach(var t in paintMap.Area(clip.Left,clip.Top,clip.Right,clip.Bottom))
     if(t.Solid)g.FillRectangle(fill,t.X*s,t.Y*s,s,s);
+  }
+  if(areaStrokeCells!=null||(!stroking&&!(autoPaint!=null&&autoLevel==2)&&tileTool.SelectedIndex==(int)TileTool.AreaBrush&&(ModifierKeys&Keys.Shift)==0)){
+   int r=areaStrokeCells!=null?areaStrokeRadius:(int)tileRadius.Value;
+   var center=stroking?lastCell:mouseCell;
+   using(var fill=new SolidBrush(Color.FromArgb(75,stroking&&erase?Color.Red:mint))){
+    for(int dy=-r;dy<=r;dy++){
+     int span=DiskSpan(r,dy);
+     var row=new Rectangle((center.X-span)*s,(center.Y+dy)*s,(2*span+1)*s,s);
+     if(!scene.InfiniteWorld)row=Rectangle.Intersect(row,new Rectangle(0,0,((W-1)/s+1)*s,((H-1)/s+1)*s));
+     if(!row.IsEmpty)g.FillRectangle(fill,row);
+    }
+   }
+   return;
+  }
+  if(circleStroke){
+   int r=CircleCells();if(r<=127){
+    var bounds=new Rectangle((strokeOrigin.X-r)*s,(strokeOrigin.Y-r)*s,(2*r+1)*s,(2*r+1)*s);
+    using(var fill=new SolidBrush(Color.FromArgb(62,erase?Color.Red:mint)))g.FillEllipse(fill,bounds);
+    using(var outline=new Pen(mint,2/Zoom))g.DrawEllipse(outline,bounds);
+   }
+   return;
   }
   var a=rectangleStroke?strokeOrigin:mouseCell;var b=rectangleStroke?lastCell:mouseCell;
   int x0=Math.Min(a.X,b.X)*s,y0=Math.Min(a.Y,b.Y)*s;
@@ -147,8 +237,10 @@ void PaintDialog(){ShowPaintDialog(null);}
    var size=NumberBox(f,Ui.T("Cell size (px)"),122,32,4,1024);
    var layer=NumberBox(f,Ui.T("Active layer"),162,0,Int32.MinValue,Int32.MaxValue);
    Title(f,Ui.T("Brush image"),16,208,222).ForeColor=mint;
-   var assets=Put(f,new GraphiteCombo(),16,240,318,28);InitList(assets);
-   foreach(var a in p.Assets.Where(a=>!a.Audio))assets.Items.Add(a);
+   var assets=Put(f,new GraphiteCombo(),16,240,272,28);InitList(assets);
+   var choices=p.Assets.Where(a=>!a.Audio).ToArray();
+   foreach(var a in choices)assets.Items.Add(a);
+   BrowseImageButton(f,assets,choices,298,239);
    var chosen=Resource() as Asset;
    assets.SelectedItem=chosen!=null&&!chosen.Audio?chosen:assets.Items[0];
    var columns=NumberBox(f,Ui.T("Sheet columns"),280,1,1,1024);
@@ -164,7 +256,7 @@ void PaintDialog(){ShowPaintDialog(null);}
    selector.SelectedIndexChanged+=(s,e)=>{
     var map=selector.SelectedItem as TilePlane;
     mapName.Text=map==null?"Terrain "+(scene.Maps.Count+1):map.Name;
-    size.Value=map==null?32:map.Size;
+    size.Value=map==null?scene.TileSize:map.Size;
     layer.Value=map==null?0:map.Number;
    };
    selector.SelectedIndex=Math.Max(0,scene.Maps.FindIndex(m=>m.Id==lastPlane)+1);
@@ -342,7 +434,34 @@ void PaintDialog(){ShowPaintDialog(null);}
   string pathMap=Path.Combine(dir,"map.ely");
   p.Save(pathMap);SetProject(Project.Load(pathMap),pathMap);
   Expect(scene.Maps[0].Cells.Count==19&&p.Uses(p.Assets[1]).Any(u=>u.Contains(" / Tilemap / ")),"Map persistence and sheet protection");
+  VerifyTileAreaBrush();
   SetProject(Project.ClassicFixture(),null);
+ }
+ void VerifyTileAreaBrush(){
+  SetProject(Project.ClassicFixture(),null);
+  var map=new TilePlane{Size=32,Number=1};
+  scene.Maps.Add(map);Changed();
+  var style=new TileCell{Image=p.Assets[1].ResourceId,Solid=true};
+  StartPaint(map,style);
+  tileTool.SelectedIndex=(int)TileTool.AreaBrush;
+  tileRadius.Value=2;
+  var from=ScreenPoint(new PointF(144,144));
+  var to=ScreenPoint(new PointF(432,144));
+  int before=history.Count;
+  Down(view,new MouseEventArgs(MouseButtons.Left,1,from.X,from.Y,0));
+  Expect(map.Cells.Count==13,"Area brush paints a disk on mouse down");
+  MoveObject(view,new MouseEventArgs(MouseButtons.Left,1,to.X,to.Y,0));
+  EndDrag();
+  Expect(map.Cells.Count==58&&map.Get(8,6).Same(style)&&history.Count==before+1,"Area brush interpolates a wide drag and records one undo");
+  Jump(-1);
+  Expect(scene.Maps.Single().Cells.Count==0,"Undo restores the full area stroke");
+  Jump(1);
+  map=scene.Maps.Single();StartPaint(map,style);
+  Down(view,new MouseEventArgs(MouseButtons.Right,1,from.X,from.Y,0));
+  EndDrag();
+  Expect(map.Cells.Count==45&&map.Get(4,4)==null&&map.Get(13,4)!=null,"Area brush erases only its footprint");
+  tileTool.SelectedIndex=(int)TileTool.Pen;
+  ExitPaint();
  }
 }
 

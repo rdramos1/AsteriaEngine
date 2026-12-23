@@ -34,7 +34,43 @@ internal sealed partial class SceneRenderer:IDisposable {
    if(gpu!=null)gpu.Dispose();gpu=null;failed=shader;Backend="GDI+ • "+e.Message;Batches=0;return false;
   }
  }
- public void Dispose(){if(gpu!=null)gpu.Dispose();foreach(var item in alphaCache.Values)item.Dispose();alphaCache.Clear();}
+ // Share cached, aligned sprite scales. Fractional runtime placement uses the original transform.
+ bool AlignedScale(Item o,Projection v,float x,float y){
+  return !current.Camera.PixelArt&&o.Clips.Count==0&&v.K>=2&&v.K==(int)v.K&&
+   v.K*(x-o.Width*.5f-v.Cx)%1==0&&v.K*(y-o.Height*.5f-v.Cy)%1==0&&v.HalfX%1==0&&v.HalfY%1==0;
+ }
+ readonly Dictionary<Tuple<Bitmap,Rectangle,int,int>,Bitmap> previews=new Dictionary<Tuple<Bitmap,Rectangle,int,int>,Bitmap>();
+ int previewPixels;
+ internal void ClearPreviews(){
+  foreach(var b in previews.Values)b.Dispose();
+  previews.Clear();previewPixels=0;
+ }
+ bool PreviewSprite(Graphics g,Item item,Projection v,float x,float y){
+  int w=(int)Math.Round(item.Width*v.K),h=(int)Math.Round(item.Height*v.K);
+  if(w<2||h<2||(long)w*h>1048576)return false;
+  var frame=item.CurrentFrame;
+  Asset art;
+  if(frame==null||!mediaById.TryGetValue(frame.AssetId,out art))art=p.Assets[item.Art];
+  var image=art.Image;
+  var region=frame==null?new Rectangle(Point.Empty,image.Size):frame.Region(image);
+  if(region.Width<1||region.Height<1)return false;
+  var key=Tuple.Create(image,region,w,h);
+  Bitmap scaled;
+  if(!previews.TryGetValue(key,out scaled)){
+   if(previewPixels+w*h>4194304||previews.Count>=256)ClearPreviews();
+   scaled=new Bitmap(w,h,PixelFormat.Format32bppPArgb);
+   using(var canvas=Graphics.FromImage(scaled)){
+    if(frame!=null){canvas.InterpolationMode=InterpolationMode.NearestNeighbor;canvas.PixelOffsetMode=PixelOffsetMode.Half;}
+    canvas.DrawImage(image,new Rectangle(0,0,w,h),region,GraphicsUnit.Pixel);
+   }
+   previews.Add(key,scaled);previewPixels+=w*h;
+  }
+  var pt=v.Screen(new PointF(x,y));var state=g.Save();
+  try{g.ResetTransform();g.DrawImageUnscaled(scaled,(int)Math.Round(pt.X-w*.5),(int)Math.Round(pt.Y-h*.5));}
+  finally{g.Restore(state);}
+  return true;
+ }
+ public void Dispose(){ClearPreviews();if(gpu!=null)gpu.Dispose();foreach(var item in alphaCache.Values)item.Dispose();alphaCache.Clear();}
  void DrawFrame(Graphics g,Item item,int opacity,RectangleF visible,float cx,float cy){
   var frame=item.CurrentFrame;
   Asset art;
@@ -80,8 +116,19 @@ internal sealed partial class SceneRenderer:IDisposable {
   var shift=LayerShift(layer,projection);
   float x=obj.X+shift.X,y=obj.Y+shift.Y;
   float radius=(obj.Width+obj.Height)*.5f;
-  if(x+radius<projection.Clip.Left||x-radius>projection.Clip.Right||y+radius<projection.Clip.Top||y-radius>projection.Clip.Bottom){
+  float rx=obj.Rotation==0?obj.Width*.5f+1/projection.K:radius,ry=obj.Rotation==0?obj.Height*.5f+1/projection.K:radius;
+  if(x+rx<projection.Clip.Left||x-rx>projection.Clip.Right||y+ry<projection.Clip.Top||y-ry>projection.Clip.Bottom){
    culledCount++;return;
+  }
+  if((run==null||AlignedScale(obj,projection,x,y))&&!cameraMiniature&&projection.K!=1&&obj.Rotation==0&&!obj.FlipX&&!obj.FlipY&&obj.Opacity==100
+     &&(layer==null||layer.Opacity==100)&&PreviewSprite(g,obj,projection,x,y)){drawnCount++;return;}
+  if(obj.Rotation==0&&!obj.FlipX&&!obj.FlipY&&obj.Opacity==100&&(layer==null||layer.Opacity==100)
+     &&projection.K==1&&obj.Clips.Count==0&&obj.Width%2==0&&obj.Height%2==0&&x==(int)x&&y==(int)y){
+   var bitmap=p.Assets[obj.Art].Image;
+   if(bitmap.Width==obj.Width&&bitmap.Height==obj.Height){
+    g.DrawImageUnscaled(bitmap,(int)x-obj.Width/2,(int)y-obj.Height/2);
+    drawnCount++;return;
+   }
   }
   var state=g.Save();
   g.TranslateTransform(x,y);g.RotateTransform(obj.Rotation);

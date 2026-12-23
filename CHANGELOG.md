@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.2
+
+Objects panel with an explorer of reusable objects. Contents, animation, animator, collider, rigid body, C# scripts, autotiling and brush are components added with the right mouse button. Clicking an object with a brush paints it in the scene. Painted items and tiles keep the object ID, and every change can reach all of them. Autotiling with 4 sides or sides and corners, variations, presets and detection by transparency. The Tiles button, the brush library filter and the brush commands left the interface. Existing tilemaps and brushes still open.
+
+Every content and animation is its own node, added one at a time in a visual panel. New object dialog with ready-made starting points. Animation strips and autotile blocks are recognized from the picture. The Objects panel lists only objects and has its own folders. The Library lists only files, and image pickers search the whole project. Paint bar with big brush, rectangle, circle, bucket, area and grid. Select with a box or by painting. Visual collider and simpler rigid body panels. New graphics panel with shader presets, live preview, TIME and SCREEN.
+
+Terrain sheets with two storeys fit in one object: ground, high ground, cliff and ramps. The cliff is placed by itself and follows the ground or water below it. Its borders block movement and ramps let through.
+
+Folder projects mirror the Assets folder: files and folders changed in Windows appear in the open editor and keep their IDs. Older projects can be reorganized from coded folders into the Library folders. Copy, cut, paste and duplicate in Library, Objects and the scene, between projects too, and direct sending to another open editor.
+
+Git tab to work together: mark, send and receive, with answers in the Console. Scenes edited by two people are joined by ID. The project can update by itself and carry a newer editor to the team. Installer for the current user that also installs Git. Interrupted saves are finished on opening. The bucket works in endless worlds. Self check in Shortcuts and autosave, and a first game guide on F1.
+
 ## 0.1.15
 
 Preview. Multiple selection in the library, auto-scrolling folder drops, hover expansion, parent navigation, collision checks and single-step batch history.
