@@ -63,7 +63,7 @@ public partial class Project {
   var linked=Scenes.SelectMany(s=>s.Items).Where(i=>i.PrefabId==model.Id).ToArray();
   var removedSprites=new HashSet<string>(model.Blueprint.Sprites.Select(s=>s.Id).Except(next.Sprites.Select(s=>s.Id)));
   if(removedSprites.Count>0){
-   var brushes=SceneBrushes.Where(b=>b.OwnerId!=model.Id).SelectMany(b=>b.Variants);
+   var brushes=SceneBrushes.Where(b=>b.OwnerId!=model.Id&&!b.Uses(model.Id)).SelectMany(b=>b.Variants);
    var tiles=Scenes.SelectMany(s=>s.Maps).SelectMany(m=>m.Cells).Concat(Palette.Select(t=>t.Brush));
    if(brushes.Any(v=>v.PrefabId==model.Id&&removedSprites.Contains(v.ObjectSpriteId))||
       tiles.Any(t=>t.Template==model.Id&&removedSprites.Contains(t.TemplateSprite)))

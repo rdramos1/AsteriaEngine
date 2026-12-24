@@ -58,14 +58,14 @@ partial class Studio {
   Put(paintBar,paintSizeLabel,0,9,70,22);Put(paintBar,paintSize,0,8,58,24);Put(paintBar,paintAmountLabel,0,9,60,22);Put(paintBar,paintAmount,0,8,48,24);
   paintSizeLabel.TextAlign=paintAmountLabel.TextAlign=ContentAlignment.MiddleRight;paintSizeLabel.ForeColor=paintAmountLabel.ForeColor=dim;paintSize.BackColor=paintAmount.BackColor=ink;
   paintSize.ValueChanged+=delegate{if(syncingBar||armedObject==null)return;if(autoPaint!=null){tileRadius.Value=paintSize.Value;p.ObjectBrush(armedObject).ToolRadius=(int)paintSize.Value;}else{activeBrush.Radius=(int)paintSize.Value;ClearMarks();}};
-  paintAmount.ValueChanged+=delegate{if(!syncingBar&&armedObject!=null&&autoPaint==null){activeBrush.Amount=(int)paintAmount.Value;ClearMarks();}};
+  paintAmount.ValueChanged+=delegate{if(!syncingBar&&armedObject!=null&&autoPaint==null){if(activeBrush.Natural)activeBrush.Fill=(int)paintAmount.Value;else activeBrush.Amount=(int)paintAmount.Value;ClearMarks();}};
   tileRadius.Maximum=32;tileRadius.ValueChanged+=delegate{SyncPaintBar();};radiusControl.ValueChanged+=delegate{SyncPaintBar();};
   paintSetup=Btn(paintBar,"",0,4,84,()=>ObjectBrushDialog(armedObject));paintStop=Btn(paintBar,"",0,4,62,ExitPaint);
-  SceneToolTexts();
+  InitMix();SceneToolTexts();
  }
  void SceneToolTexts(){
-  if(paintSetup==null)return;
-  paintSetup.Text=BF("Settings","Ajustes");paintStop.Text=BF("Stop","Parar");paintAmountLabel.Text=BF("Count","Quantos");
+  if(paintSetup==null)return;paintMix.Text=BF("Contents","Conteúdos");hints.SetToolTip(paintMix,BF("Choose what this brush paints","Escolher o que este pincel pinta"));
+  paintSetup.Text=BF("Settings","Ajustes");paintStop.Text=BF("Stop","Parar");
   hints.SetToolTip(sceneButtons[0],BF("Select and move (V)","Selecionar e mover (V)"));
   hints.SetToolTip(sceneButtons[1],BF("Select with a box (M). Shift adds, Ctrl takes out.","Selecionar com caixa (M). Shift soma, Ctrl tira."));
   hints.SetToolTip(sceneButtons[2],BF("Select by painting (N). Right button takes out, wheel changes the size.","Selecionar pintando (N). Botão direito tira, a rodinha muda o tamanho."));
@@ -91,7 +91,7 @@ partial class Studio {
  }
  void SyncPaintBar(){
   if(paintSetup==null)return;
-  var b=armedObject==null?null:p.ObjectBrush(armedObject);paintBar.Visible=b!=null;ShowSceneTool();if(b==null)return;
+  var b=armedObject==null?null:p.ObjectBrush(armedObject);paintBar.Visible=b!=null;ShowSceneTool();if(b==null){SyncMix();return;}
   galleryTools.Visible=false;syncingBar=true;
   bool tiles=autoPaint!=null,ramp=tiles&&autoLevel==2;int tool=tiles?tileTool.SelectedIndex:ObjectTool(b);
   string[] glyphs=tiles?new[]{"one","rect","circle","bucket","disk"}:new[]{"one","area","rect","circle",""};
@@ -110,8 +110,12 @@ partial class Studio {
    paintSize.Value=Math.Max(paintSize.Minimum,Math.Min(paintSize.Maximum,tiles?tileRadius.Value:b.Radius));
    paintSizeLabel.Left=x;paintSize.Left=x+74;x+=138;
   }
-  bool counted=!tiles&&tool==1&&!b.Snap;paintAmountLabel.Visible=paintAmount.Visible=counted;
-  if(counted){paintAmount.Minimum=1;paintAmount.Maximum=32;paintAmount.Value=b.Amount;paintAmountLabel.Left=x;paintAmount.Left=x+64;x+=118;}
+  bool dense=!tiles&&b.Natural&&!b.Snap,counted=!tiles&&!b.Snap&&(tool==1||dense&&tool>1);paintAmountLabel.Visible=paintAmount.Visible=counted;
+  if(counted){
+   paintAmountLabel.Text=dense?BF("Density %","Densidade %"):BF("Count","Quantos");paintAmountLabel.Width=dense?80:60;paintAmount.Width=dense?54:48;
+   paintAmount.Minimum=dense?10:1;paintAmount.Maximum=dense?400:32;paintAmount.Increment=dense?10:1;paintAmount.Value=dense?b.Fill:b.Amount;paintAmountLabel.Left=x;paintAmount.Left=x+(dense?84:64);x+=dense?144:118;
+  }
+  paintMix.Visible=!tiles&&Mixable(b);if(paintMix.Visible){paintMix.Left=x+8;x+=112;}
   var high=tiles?autoPaint.AutoTile.High:null;paintBar.Height=high==null?40:76;
   Asset sheet=null;if(high!=null)mediaById.TryGetValue(autoPaint.AutoTile.ImageId,out sheet);
   for(int i=0;i<3;i++){
@@ -123,7 +127,7 @@ partial class Studio {
    }
    hints.SetToolTip(button,i==0?BF("Paint the flat ground","Pintar o chão plano"):i==1?BF("Paint high ground. The cliff comes by itself.","Pintar o terreno alto. O paredão vem sozinho."):BF("Click beside the high ground to place a ramp","Clique ao lado do terreno alto para pôr uma rampa"));button.Invalidate();
   }
-  paintSetup.Left=x+8;paintStop.Left=x+96;paintBar.Width=x+164;paintBar.BringToFront();syncingBar=false;
+  paintSetup.Left=x+8;paintStop.Left=x+96;paintBar.Width=x+164;paintBar.BringToFront();syncingBar=false;SyncMix();
  }
 
  // Fill a whole rectangle or circle with objects ------------------------
@@ -165,6 +169,13 @@ partial class Studio {
   }
  }
  void FillRegion(Rectangle box,bool round){
+  if(NaturalMode){
+   int grown=0;foreach(var mark in NatureSpots(box,round).ToArray()){
+    if(grown==RegionLimit){Message(BF("Stopped at "+RegionLimit+" items. Paint again to continue.","Parei em "+RegionLimit+" itens. Pinte de novo para continuar."));break;}
+    CommitMark(mark);grown++;
+   }
+   return;
+  }
   bool limit=!activeBrush.Snap&&(activeBrush.PreventOverlap||activeBrush.MinimumDistance>0);
   if(limit)PrepareSpots();
   var random=new Random(unchecked(sequence*104729+activeBrush.Id.GetHashCode()));int placed=0;
@@ -179,7 +190,7 @@ partial class Studio {
   sequence++;
  }
  void EraseRegion(Rectangle box,bool round){
-  var gone=new HashSet<Item>(scene.Items.Where(i=>i.PaintedBy==activeBrush.Id&&i.Layer==activeBrush.Layer&&InRegion(box,Point.Round(i.PlacementPoint),round)));
+  var gone=new HashSet<Item>(scene.Items.Where(i=>i.PaintedBy==activeBrush.Id&&i.Layer==activeBrush.Layer&&InRegion(box,Point.Round(i.PlacementPoint),round)&&Erasable(i)));
   if(gone.Count==0)return;
   foreach(var child in scene.Items)if(child.Parent!=null&&gone.Contains(child.Parent)&&!gone.Contains(child))child.SetParent(null);
   scene.Items.RemoveAll(gone.Contains);occupied=null;takenSpots=null;strokeModified=true;
@@ -195,7 +206,8 @@ partial class Studio {
  void RegionOverlay(Graphics g){
   if(!regionActive||activeBrush==null)return;
   var box=RegionBounds();bool round=ObjectTool(activeBrush)==3;var color=freeErase?Color.Salmon:Color.FromArgb(129,246,214);
-  if(!freeErase&&box.Width>0&&box.Height>0&&(long)box.Width*box.Height/((long)RegionStep()*RegionStep())<=600)
+  if(NaturalMode){if(!freeErase&&box.Width>0&&box.Height>0&&(long)box.Width*box.Height<=1000000)foreach(var mark in NatureSpots(box,round).Take(160).ToArray()){var state=g.Save();g.ResetTransform();DrawGhost(g,mark.Variant,mark.Position);g.Restore(state);}}
+  else if(!freeErase&&box.Width>0&&box.Height>0&&(long)box.Width*box.Height/((long)RegionStep()*RegionStep())<=600)
    foreach(var q in RegionSpots(box,round))if(InWorld(q)&&!(activeBrush.Snap&&SpotTaken(q))){var state=g.Save();g.ResetTransform();DrawGhost(g,activeVariant,q);g.Restore(state);}
   using(var fill=new SolidBrush(Color.FromArgb(36,color)))using(var pen=new Pen(color,2/Zoom)){
    if(round){g.FillEllipse(fill,box);g.DrawEllipse(pen,box);}else{g.FillRectangle(fill,box);g.DrawRectangle(pen,box);}

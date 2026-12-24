@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.2
+
+Natural brushes. A brush can mix the contents of several objects and grows them in woods, edges and clearings instead of an even spread. Grown trees stay inside, young ones outside, rocks come in small groups. Trunks, bushes and rocks keep one 32 px cell each. It grows only on the chosen ground, never on water, paths, ramps or the edge of a cliff. Painting again adds nothing, more density fills the gaps, and the speed of the mouse does not change the result. The paint bar has Density % and Contents, which turns each kind on or off. Any object brush with more than one content also has Contents.
+
 ## 0.2.1
 
 The character no longer stops at an invisible wall in infinite worlds. Scripts that keep a position between 0 and SceneWidth or SceneHeight now use the real edges of the world, in the editor and in exported games, without changing the script. New WorldLeft, WorldRight, WorldTop and WorldBottom for scripts. The Console warns about other uses of the scene size in infinite worlds. Objects with several contents no longer show only the first one at exactly 100% zoom. An autotile can paint another one below it, so dirt and stone paths blend. New installer window.

@@ -76,6 +76,7 @@ public partial class Project {
    foreach(var map in s.Maps)foreach(var cell in map.Cells)if(!String.IsNullOrEmpty(cell.Template)&&!ids.Contains(cell.Template)){cell.Template=cell.TemplateSprite=null;n++;}
   }
   SceneBrushes.RemoveAll(b=>!String.IsNullOrEmpty(b.OwnerId)&&!ids.Contains(b.OwnerId));
+  foreach(var id in SceneBrushes.SelectMany(b=>b.Parts).Select(q=>q.ObjectId).Where(id=>id!=""&&!ids.Contains(id)).Distinct().ToArray())DropFromMixes(id);
   foreach(var b in SceneBrushes)b.Variants.RemoveAll(v=>!String.IsNullOrEmpty(v.PrefabId)&&!ids.Contains(v.PrefabId));
   return n;
  }

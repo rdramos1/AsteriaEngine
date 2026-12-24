@@ -38,6 +38,7 @@ public sealed partial class SceneBrush {
   var result=(SceneBrush)MemberwiseClone();
   result.Id=Guid.NewGuid().ToString("N");
   result.Variants=Variants.Select(v=>v.Copy()).ToList();
+  result.Parts=Parts.Select(q=>q.Copy()).ToList();result.Off=Off.ToList();
   return result;
  }
  public void AddSheet(Asset image,int columns,int rows){

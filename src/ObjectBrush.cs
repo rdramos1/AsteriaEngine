@@ -44,7 +44,7 @@ partial class Studio {
    StartPaint(map,new TileCell{Image=model.AutoTile.ImageId,Columns=model.AutoTile.Columns,Rows=model.AutoTile.Rows,Column=rule.Column,Row=rule.Row,Template=model.Id});
    autoPaint=model;tileTool.SelectedIndex=Math.Max(0,Math.Min(tileTool.Items.Count-1,b.Tool));tileRadius.Value=b.ToolRadius;
   }else{
-   FillBrushes(p.SceneBrushes.IndexOf(b),0,false);ArmBrush();SyncGallery();PaintTools(true);
+   FillBrushes(p.SceneBrushes.IndexOf(b),FirstOn(b),false);natureTold=false;ArmBrush();SyncGallery();PaintTools(true);
   }
   armedObject=model;sceneTool=SceneTool.Move;objectTree.Invalidate();SyncPaintBar();
   Message(model.Name+BF("  •  Left paints, right erases, Esc stops","  •  Esquerdo pinta, direito apaga, Esc para"));
@@ -155,8 +155,8 @@ partial class Studio {
   if(run!=null||model==null)return;
   var current=p.ObjectBrush(model);var draft=current==null?DefaultObjectBrush(model):current.Duplicate();
   bool tiles=model.AutoTile!=null;var style=draft.Variants.FirstOrDefault()??new BrushVariant();
-  using(var d=Config(BF("Brush • ","Pincel • ")+model.Name,tiles?270:560)){
-   d.ClientSize=new Size(440,tiles?270:560);
+  using(var d=Config(BF("Brush • ","Pincel • ")+model.Name,tiles?270:632)){
+   d.ClientSize=new Size(440,tiles?270:632);
    Func<string,int,int,int,int,NumericUpDown> number=(label,y,value,min,max)=>{
     Title(d,label,18,y,250);return Put(d,new NumericUpDown{Minimum=min,Maximum=max,Value=Math.Max(min,Math.Min(max,value)),BackColor=ink},300,y+1,122,26);
    };
@@ -195,15 +195,20 @@ partial class Studio {
    pivot.Items.AddRange(new object[]{BF("Center","Centro"),BF("Base","Base"),BF("Top","Topo")});
    pivot.SelectedIndex=style.Pivot==BrushPivot.BottomCenter?1:style.Pivot==BrushPivot.TopCenter?2:0;
    var snapBox=Put(d,new CheckBox{Text=BF("Snap to the grid (one per cell)","Encaixar na grade (um por célula)"),Checked=draft.Snap},18,468,404,28);
+   var natural=Put(d,new CheckBox{Text=BF("Natural (patches and clearings)","Natural (manchas e clareiras)"),Checked=draft.Natural},18,500,404,28);
+   Title(d,BF("Grows only on","Só nasce em"),18,536,200);
+   var ground=Put(d,new GraphiteCombo(),240,536,182,28);InitList(ground);ground.Items.Add(BF("Anywhere","Qualquer lugar"));var floors=p.Prefabs.Where(m=>m.AutoTile!=null).OrderBy(m=>m.Name).ToList();
+   ground.Items.AddRange(floors.Select(m=>(object)m.Name).ToArray());ground.SelectedIndex=1+floors.FindIndex(m=>m.Id==draft.GroundId);
    Action refresh=()=>{
-    int m=mode.SelectedIndex;bool snapped=snapBox.Checked;radiusArea.Enabled=m==1;amount.Enabled=m==1&&!snapped;cell.Enabled=snapped;spacing.Enabled=!snapped;scatter.Enabled=m==0&&!snapped;
-    density.Enabled=occupancy.Enabled=minimum.Enabled=prevent.Enabled=!snapped;
+    int m=mode.SelectedIndex;bool snapped=snapBox.Checked,wild=natural.Checked&&!snapped;radiusArea.Enabled=m==1;amount.Enabled=m==1&&!snapped&&!wild;cell.Enabled=snapped;spacing.Enabled=!snapped&&(!wild||draft.Parts.Count==0);scatter.Enabled=m==0&&!snapped&&!wild;ground.Enabled=wild;natural.Enabled=!snapped;
+    density.Enabled=minimum.Enabled=prevent.Enabled=!snapped&&!wild;occupancy.Enabled=!snapped&&(!wild||draft.Parts.Count==0);
    };
-   mode.SelectedIndexChanged+=delegate{refresh();};snapBox.CheckedChanged+=delegate{refresh();};refresh();
-   d.CancelButton=Btn(d,Ui.T("Cancel"),160,514,120,d.Close);
-   d.AcceptButton=Btn(d,Ui.T("Apply"),290,514,132,()=>{
+   mode.SelectedIndexChanged+=delegate{refresh();};snapBox.CheckedChanged+=delegate{refresh();};natural.CheckedChanged+=delegate{refresh();};refresh();
+   d.CancelButton=Btn(d,Ui.T("Cancel"),160,586,120,d.Close);
+   d.AcceptButton=Btn(d,Ui.T("Apply"),290,586,132,()=>{
     draft.Tool=mode.SelectedIndex;draft.Area=mode.SelectedIndex==1;draft.Snap=snapBox.Checked;draft.Layer=(int)layer.Value;draft.Spacing=(int)spacing.Value;draft.CellSize=(int)cell.Value;
     draft.Radius=(int)radiusArea.Value;draft.Amount=(int)amount.Value;draft.Density=(int)density.Value;draft.Scatter=(int)scatter.Value;draft.MinimumDistance=(int)minimum.Value;
+    draft.Natural=natural.Checked;draft.GroundId=ground.SelectedIndex>0?floors[ground.SelectedIndex-1].Id:"";
     draft.PreventOverlap=prevent.Checked;draft.Randomize=random.Checked;
     style.OccupancyRadius=(int)occupancy.Value;style.IgnoreTransparentMargins=trim.Checked;
     style.Pivot=pivot.SelectedIndex==1?BrushPivot.BottomCenter:pivot.SelectedIndex==2?BrushPivot.TopCenter:BrushPivot.Center;

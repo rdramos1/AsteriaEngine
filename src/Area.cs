@@ -31,6 +31,7 @@ partial class Studio {
   if(!freeMode||!InWorld(center)||!BrushAllowed())return;
   if(RegionTool)return;
   bool area=AreaMode;int radius=activeBrush.Radius;
+  if(area&&NaturalMode){marks.AddRange(NatureSpots(new Rectangle(center.X-radius,center.Y-radius,2*radius,2*radius),true));previewValid=true;return;}
   if(area&&activeBrush.Snap){
    var box=new Rectangle(center.X-radius,center.Y-radius,2*radius,2*radius);var dice=new Random(unchecked(sequence*7919+activeBrush.Id.GetHashCode()));
    foreach(var spot in RegionSpots(box,true).Take(1024))if(InWorld(spot)&&!SpotTaken(spot)){var variant=PickVariant(dice);if(variant!=null)marks.Add(new AreaMark{Variant=variant,Position=spot,Valid=true});}
@@ -75,7 +76,7 @@ partial class Studio {
   PlanArea(pt);if(!previewValid)return;
   if(freeErase){
    double limit=activeBrush.Radius*activeBrush.Radius;
-   var victims=new HashSet<Item>(scene.Items.Where(i=>i.Layer==activeBrush.Layer&&i.PaintedBy==activeBrush.Id&&Separation(pt,Point.Round(i.PlacementPoint))<=limit));
+   var victims=new HashSet<Item>(scene.Items.Where(i=>i.Layer==activeBrush.Layer&&i.PaintedBy==activeBrush.Id&&Separation(pt,Point.Round(i.PlacementPoint))<=limit&&Erasable(i)));
    if(victims.Count>0){
     foreach(var child in scene.Items)if(child.Parent!=null&&victims.Contains(child.Parent))child.SetParent(null);
     scene.Items.RemoveAll(victims.Contains);occupied=null;strokeModified=true;
@@ -96,7 +97,10 @@ partial class Studio {
    if(AreaMode){g.FillEllipse(fill,center.X-r,center.Y-r,2*r,2*r);
    g.DrawEllipse(shadow,center.X-r,center.Y-r,2*r,2*r);
    g.DrawEllipse(edge,center.X-r,center.Y-r,2*r,2*r);}
-   foreach(var m in marks){
+   int faint=0;
+   if(NaturalMode&&AreaMode){
+    using(var dot=new SolidBrush(Color.FromArgb(200,color)))foreach(var m in marks){if(freeStroke&&freeErase)break;if(faint++<160)DrawGhost(g,m.Variant,m.Position);else{var q=viewport.Screen(m.Position);g.FillEllipse(dot,q.X-2,q.Y-2,4,4);}}
+   }else foreach(var m in marks){
     var pt=viewport.Screen(m.Position);
     if(m.Valid&&!(freeStroke&&freeErase))DrawGhost(g,m.Variant,m.Position);
     edge.Color=m.Valid?color:Color.FromArgb(255,66,83);

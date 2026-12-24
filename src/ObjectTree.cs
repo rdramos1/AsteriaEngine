@@ -532,13 +532,13 @@ partial class Studio {
    }
   }
   if(answer==0)return;
-  var other=p.SceneBrushes.FirstOrDefault(b=>b.OwnerId!=model.Id&&b.Variants.Any(v=>v.PrefabId==model.Id));
+  var other=p.SceneBrushes.FirstOrDefault(b=>b.OwnerId!=model.Id&&!b.Uses(model.Id)&&b.Variants.Any(v=>v.PrefabId==model.Id));
   if(other!=null)throw new InvalidOperationException(BF("This object is still used by the old brush ","Este objeto ainda é usado pelo pincel antigo ")+other.Name+".");
   if(p.Palette.Any(t=>t.Brush.Template==model.Id)||p.Scenes.Any(s=>s.Maps.Any(m=>m.Cells.Any(c=>c.Template==model.Id&&!AutoTile.IsAuto(c)))))
    throw new InvalidOperationException(BF("This object is still used by an old tilemap.","Este objeto ainda é usado por um tilemap antigo."));
   ExitPaint();FlushEdit();BeginBatch(BF("Delete object","Excluir objeto"));
   try{
-   p.SceneBrushes.RemoveAll(b=>b.OwnerId==model.Id);
+   p.SceneBrushes.RemoveAll(b=>b.OwnerId==model.Id);p.DropFromMixes(model.Id);
    foreach(var level in p.Scenes){
     if(answer==2){
      var gone=new HashSet<Item>(level.Items.Where(i=>i.PrefabId==model.Id));

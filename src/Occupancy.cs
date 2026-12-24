@@ -43,7 +43,7 @@ partial class Studio{
   if(!mark.Valid)return;
   var item=mark.Variant.Create(p,activeBrush,mark.Position.X,mark.Position.Y);
   scene.Items.Add(item);
-  if(occupied!=null){occupied.Record(item);occupied.Count=scene.Items.Count;}
+  NatureCommit(item);if(occupied!=null){occupied.Record(item);occupied.Count=scene.Items.Count;}
   strokeModified=true;
  }
  void BrushWheel(Point at,int delta,Keys mods){

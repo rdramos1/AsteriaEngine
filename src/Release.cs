@@ -10,7 +10,7 @@ using System.Windows.Forms;
 // Editor versions for the team, self check and small Windows details.
 partial class Studio {
  // Raise it on every build given to someone else.
- internal const int EditorBuild=2026122403;
+ internal const int EditorBuild=2026122404;
  const string EngineFolder="Engine";static bool updateAsked;
  [DllImport("user32.dll")] static extern void DisableProcessWindowsGhosting();
  [DllImport("uxtheme.dll",CharSet=CharSet.Unicode)] static extern int SetWindowTheme(IntPtr window,string app,string ids);

@@ -160,7 +160,7 @@ partial class Studio {
   lastFree=Point.Round(Viewport().World(e.Location));PlaceFree(lastFree);return true;
  }
  void PlaceFree(Point pt){
-  if(AreaMode){StampArea(pt);return;}
+  if(AreaMode){if(NaturalMode){NatureSweep(pt,pt);PlanArea(pt);view.Invalidate();}else StampArea(pt);return;}
   if(!InWorld(pt))return;
   if(freeErase){
    var o=scene.Items.LastOrDefault(i=>i.PaintedBy==activeBrush.Id&&i.Layer==activeBrush.Layer&&Hit(i,pt));
@@ -180,6 +180,7 @@ partial class Studio {
   Point point=Point.Round(Viewport().World(e.Location));
   if(RegionTool){if(regionActive)regionTo=point;view.Invalidate();return true;}
   if(!freeStroke){PlanArea(point);view.Invalidate();return true;}
+  if(NaturalMode&&AreaMode){NatureSweep(lastFree,point);lastFree=point;PlanArea(point);view.Invalidate();return true;}
   double spacing=activeBrush.Snap?Math.Max(3,activeBrush.CellSize/2):Math.Max(3,activeBrush.Spacing)*(AreaMode?1:100.0/Math.Max(1,activeBrush.Density));
   for(int i=0;i<256;i++){
    double x=point.X-lastFree.X,y=point.Y-lastFree.Y,d=Math.Sqrt(x*x+y*y);if(d<spacing)break;

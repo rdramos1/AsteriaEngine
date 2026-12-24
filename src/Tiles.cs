@@ -77,7 +77,7 @@ partial class Studio {
  }
  void ExitPaint(){
   PaintTools(false);
-  regionActive=false;occupied=null;FinishFree();freeMode=gridModeActive=false;ClearMarks();
+  regionActive=false;occupied=null;nature=null;FinishFree();freeMode=gridModeActive=false;ClearMarks();
   EndStroke();
   autoPaint=armedObject=null;if(objectsReady)objectTree.Invalidate();SyncPaintBar();
   paintMap=null;view.Cursor=Cursors.Default;

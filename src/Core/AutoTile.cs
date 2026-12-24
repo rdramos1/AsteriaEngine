@@ -125,12 +125,26 @@ public partial class Project {
  }
  // The variants of an object brush always mirror the contents of its object.
  internal void SyncObjectBrush(Prefab model){
-  var brush=ObjectBrush(model);if(brush==null)return;
+  var brush=ObjectBrush(model);if(brush==null){SyncMixes(model);return;}
   var item=model.Blueprint;var style=brush.Variants.FirstOrDefault()??new BrushVariant();
   brush.Name=model.Name;brush.Folder="";bool was=brush.Grid;brush.Grid=model.AutoTile!=null;
   if(brush.Grid){if(!was)brush.Tool=4;brush.CellSize=model.AutoTile.CellSize;brush.Area=brush.Snap=false;}
   else if(was)brush.Tool=0;
   var list=new List<BrushVariant>();
+  if(brush.Grid||brush.Parts.Count==0)AddVariants(list,model,style);
+  else foreach(var part in brush.Parts){
+   var from=part.ObjectId==""?model:Prefabs.Find(m=>m.Id==part.ObjectId);if(from==null||from.AutoTile!=null)continue;
+   var look=style.Copy();look.OccupancyRadius=part.Keep;int first=list.Count;AddVariants(list,from,look);
+   // One click picks each kind as often as the pattern would.
+   double sum=list.Skip(first).Sum(v=>(double)v.Weight),share=1e6*part.Amount/((double)part.Gap*part.Gap);
+   if(part.Size!=100)foreach(var v in list.Skip(first)){v.Width=Math.Max(1,Math.Min(8192,(int)Math.Round(v.Width*part.Size/100.0)));v.Height=Math.Max(1,Math.Min(8192,(int)Math.Round(v.Height*part.Size/100.0)));}
+   foreach(var v in list.Skip(first))v.Weight=v.Weight<=0||share<=0?0:Math.Max(1,(int)Math.Round(v.Weight/sum*share));
+  }
+  foreach(var v in list)if(brush.IsOff(v))v.Weight=0;
+  brush.Variants=list;SyncMixes(model);
+ }
+ void AddVariants(List<BrushVariant> list,Prefab model,BrushVariant style){
+  var item=model.Blueprint;
   foreach(var sprite in item.Sprites.Count>0?item.Sprites:new List<ObjectSprite>{null}){
    var v=style.Copy();var size=SpriteSize(item,sprite);
    v.PrefabId=model.Id;v.ScriptId="";v.OverrideCollider=false;v.Width=size.Width;v.Height=size.Height;
@@ -143,7 +157,6 @@ public partial class Project {
    }
    list.Add(v);
   }
-  brush.Variants=list;
  }
  // Lays the object below on its own map, always under this one. What is already there stays.
  internal bool LayUnder(Scene scene,TilePlane map,Prefab model,int x,int y){

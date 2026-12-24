@@ -177,7 +177,7 @@ public class SceneLighting : Behaviour {
 
 The OpenGL renderer accepts Self.Material = "#9AD1A2" to tint a sprite. Set "Unlit" to suppress that sprite's shadow. GraphicsOptions.Shader takes a GLSL fragment body with color and uv inputs. For example, GraphicsOptions.Shader = "return color;" restores the default shader. Use the operating render backend shown in Graphics and materials to verify OpenGL is active. The fallback GDI+ backend bypasses these effects.
 
-To configure an editor brush from a linked script, override ConfigureBrush(SceneBrush brush) on a Behaviour. Attach the script to the Object, set public values via Fields, then right-click the Object and select **Configure brush with C#**. The callback runs once when creating the brush. Self is an object draft and game services such as Input, Camera and live scene objects are unavailable in this callback.
+To configure an editor brush from a linked script, override ConfigureBrush(SceneBrush brush) on a Behaviour. Attach the script to the Object, set public values via Fields, then right-click the Object and select **Configure brush with C#**. Natural brushes use brush.Natural, brush.Fill (density, 10 to 400), brush.GroundId (the autotile object it grows on) and brush.Parts, a list of BrushPart with ObjectId, Habit (Anywhere, Woods, Edge, Clusters), Gap, Keep, Amount and Size. The callback runs once when creating the brush. Self is an object draft and game services such as Input, Camera and live scene objects are unavailable in this callback.
 
 ```csharp
 using Asteria;

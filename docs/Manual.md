@@ -56,6 +56,12 @@ Every object has an ID and everything it places keeps that ID. After a change ch
 
 Click an object that has a brush. Left paints, right erases and Esc stops. The bar over the scene offers one per click, scatter in an area, fill a rectangle, fill a circle and snap to the grid. Terrain has one tile, big brush, rectangle, circle and bucket. The wheel changes the brush size. The preview shows what will be placed.
 
+### Natural brushes
+
+A natural brush grows woods, edges and clearings by itself. Drag to grow, right button to erase. The pattern belongs to the place: painting again adds nothing, and a higher Density % fills the gaps. **Contents** in the paint bar turns each kind on or off, and – / + changes how much of it appears. The eraser only takes what is on.
+
+Turn it on for any object brush in **Settings → Natural (patches and clearings)**. **Grows only on** keeps it on one autotile object, away from water, paths, ramps and the edge of cliffs. Its layer starts sorting by height, so put the character on the same layer to walk behind and in front of the trees.
+
 ## Selecting in the scene
 
 Drag from an empty spot to select with a box. The buttons beside the scene name, or V, M and N, switch between move, box and selection brush. With the box, Shift adds and Ctrl takes out. With the brush, the right button takes out and the wheel changes the size. A background that surrounds the whole box is left out. Drag a selected item to move the group.
