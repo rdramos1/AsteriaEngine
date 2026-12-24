@@ -96,7 +96,7 @@ Use the DLL from the same kit as the editor. Replace lib/Asteria.Runtime.dll in 
 
 Game2D.RenderCandidates counts the broad-phase candidates. DrawnSprites reports sprite submissions, not opaque pixels. CulledSprites counts render rejections and does not include every disabled object. Read after Draw. The index still validates mutable sprite positions and layers. Off-screen movement, active scripts, animation, collision and triggers can still cost time. Infinite worlds retain scripted objects and the current camera target. Streaming limits residency, not movement.
 
-For a Behaviour on the character, avoid clamping to SceneWidth or SceneHeight in an infinite scene. Avoid resetting camera smoothing every update. Do not enable KeyboardControl as well as a script that handles the same action.
+For a Behaviour on the character, use WorldLeft, WorldRight, WorldTop and WorldBottom to keep it inside the world. They match the scene in a fixed size and are the far technical edge (±8,388,608 px) in an infinite one. Scripts that clamp a position between a number and SceneWidth or SceneHeight get these edges when they compile, and the stored source is not changed. Avoid resetting camera smoothing every update. Do not enable KeyboardControl as well as a script that handles the same action.
 
 ```cs
 public override void Start()

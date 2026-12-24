@@ -163,6 +163,17 @@ partial class Studio {
   PointerStroke(MouseButtons.Right,new PointF(144,176),new PointF(144,176));Expect(look(3,5)=="-"&&look(3,6)=="-"&&look(4,5)=="5,4"&&look(4,6)=="-"&&look(7,5)=="3,4","A ramp without support goes away and the cliff moves up");
   SetAutoLevel(2);PointerStroke(MouseButtons.Right,new PointF(240,208),new PointF(240,208));Expect(look(7,5)=="-"&&look(7,6)=="-","Right button removes the whole ramp");
   item=land.Blueprint.Copy();tile=land.AutoTile.Copy();tile.High=null;SaveAutoTile(land,item,tile);Expect(scene.Maps.Where(m=>m.High).All(m=>m.Cells.Count==0)&&scene.Maps.Any(m=>!m.High&&m.Cells.Count>0),"Turning high ground off keeps the ground");
+  // A path that lays another one below it
+  SetProject(Project.ClassicFixture(),null);Func<string,int,Prefab> path=(n,layer)=>{
+   var made=NewObject("",null,n);var picture=SheetFixture(p,16);CacheMedia();var it=made.Blueprint.Copy();AddObjectSprite(it,picture);FitToContents(it);
+   var t=new AutoTile{ImageId=picture.ResourceId,Columns=4,Rows=4,CellSize=32};FillAutoTile(t,1,0,0);SaveAutoTile(made,it,t);var b=p.ObjectBrush(made).Duplicate();b.Layer=layer;SaveObjectBrush(made,b,false);return p.Prefabs.Find(m=>m.Name==n);
+  };
+  var dirt=path("Dirt",2);var stone=path("Stone",3);item=stone.Blueprint.Copy();tile=stone.AutoTile.Copy();tile.UnderId=dirt.Id;SaveAutoTile(stone,item,tile);
+  Func<string,TilePlane> of=id=>scene.Maps.FirstOrDefault(m=>m.Cells.Any(c=>c.Template==id));
+  ArmObject(dirt);SetPaintTool(0);PointerStroke(MouseButtons.Left,new PointF(48,48),new PointF(80,48));steps=history.Count;ArmObject(stone);SetPaintTool(0);PointerStroke(MouseButtons.Left,new PointF(112,48),new PointF(144,48));
+  Expect(of(stone.Id).Cells.Count==2&&of(dirt.Id).Cells.Count==4&&of(dirt.Id).Number<of(stone.Id).Number&&of(dirt.Id).Get(2,1).Column==1&&of(dirt.Id).Get(4,1).Column==2,"Painting one path continues the other below it");
+  Expect(history.Count==steps+1,"Both paths undo in one step");Jump(-1);Expect(of(stone.Id)==null&&of(dirt.Id).Cells.Count==2,"Undo removes both");
+  var both=p.MakePack("objects","",new object[]{p.Prefabs.Find(m=>m.Name=="Stone")},new string[0],new Item[0],"");Expect(both.Prefabs.Count==2,"Copying a path brings the one below it");both=null;ExitPaint();
   // Objects made before this had both storeys mixed.
   SetProject(Project.ClassicFixture(),null);land=NewObject("",null,"Old");sheet=HighFixture(p,16);CacheMedia();item=land.Blueprint.Copy();AddObjectSprite(item,sheet);FitToContents(item);
   tile=new AutoTile{ImageId=sheet.ResourceId,Columns=9,Rows=6,CellSize=32};FillAutoTile(tile,1,0,0);tile.High=FindHigh(sheet.Image,tile);
@@ -181,6 +192,14 @@ partial class Studio {
   MoveObjectFolder("Nature","World/Props");Expect(rock.Group=="World/Props"&&ObjectFolders().Count()==2,"Object folders move with their objects");
   DeleteObjectFolder("World/Props");Expect(rock.Group=="World"&&p.Prefabs.Contains(rock),"Deleting an object folder keeps the objects");
   RevealObject(imported);Expect(NodeOf(imported,null)!=null,"An imported model can become an object");
+  // At exactly 100% each item still draws its own content
+  using(var red=new Bitmap(20,20))using(var blue=new Bitmap(20,20)){
+   Func<Bitmap,Color,string,Asset> plain=(picture,color,n)=>{using(var pen=Graphics.FromImage(picture))pen.Clear(color);using(var m=new MemoryStream()){picture.Save(m,System.Drawing.Imaging.ImageFormat.Png);return p.Add(n,m.ToArray(),false);}};
+   var o=new Item{X=50,Y=50,Width=20,Height=20,Art=p.Assets.Count};AddObjectSprite(o,plain(red,Color.Red,"red.png"));o.ObjectSpriteId=AddObjectSprite(o,plain(blue,Color.Blue,"blue.png")).Id;CacheMedia();
+   using(var canvas=new Bitmap(100,100))using(var g=Graphics.FromImage(canvas))using(var r=new SceneRenderer{p=p,current=new Scene{Width=100,Height=100,Items={o}},mediaById=mediaById}){
+    r.RenderLayers(g,new Projection(canvas.Size,new RectangleF(0,0,100,100),1,PointF.Empty,0,true));Expect(canvas.GetPixel(50,50).ToArgb()==Color.Blue.ToArgb(),"At 100% zoom each item draws its own content");
+   }
+  }
   // One node per content and per animation
   var d=rock.Blueprint.Copy();AddObjectSprite(d,p.Assets[1]);AddObjectSprite(d,p.Assets[4]);
   d.Clips.Add(new SpriteClip{Name="Idle",Frames={new SpriteFrame{AssetId=art.ResourceId}}});d.Clips.Add(new SpriteClip{Name="Hit",Frames={new SpriteFrame{AssetId=art.ResourceId}}});

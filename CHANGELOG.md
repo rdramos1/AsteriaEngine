@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.1
+
+The character no longer stops at an invisible wall in infinite worlds. Scripts that keep a position between 0 and SceneWidth or SceneHeight now use the real edges of the world, in the editor and in exported games, without changing the script. New WorldLeft, WorldRight, WorldTop and WorldBottom for scripts. The Console warns about other uses of the scene size in infinite worlds. Objects with several contents no longer show only the first one at exactly 100% zoom. An autotile can paint another one below it, so dirt and stone paths blend. New installer window.
+
 ## 0.2
 
 Objects panel with an explorer of reusable objects. Contents, animation, animator, collider, rigid body, C# scripts, autotiling and brush are components added with the right mouse button. Clicking an object with a brush paints it in the scene. Painted items and tiles keep the object ID, and every change can reach all of them. Autotiling with 4 sides or sides and corners, variations, presets and detection by transparency. The Tiles button, the brush library filter and the brush commands left the interface. Existing tilemaps and brushes still open.

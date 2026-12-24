@@ -57,6 +57,11 @@ namespace Asteria {
   public InputFrame Input{get;internal set;}
   public Camera2D Camera{get;internal set;}
   public bool InfiniteWorld{get;internal set;}
+  // Where the world really ends. The same as the scene when it has a fixed size.
+  public int WorldLeft{get{return InfiniteWorld?-Camera2D.PrecisionLimit:0;}}
+  public int WorldTop{get{return WorldLeft;}}
+  public int WorldRight{get{return InfiniteWorld?Camera2D.PrecisionLimit:SceneWidth;}}
+  public int WorldBottom{get{return InfiniteWorld?Camera2D.PrecisionLimit:SceneHeight;}}
   public int SceneWidth{get;internal set;}
   public int SceneHeight{get;internal set;}
   public string SceneName{get;internal set;}

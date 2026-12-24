@@ -89,7 +89,9 @@ partial class Studio {
   tile.Check(p,model.Name);
   if(tile.Rules.Count==0)throw new InvalidOperationException(BF("Mark at least one tile.","Marque pelo menos um tile."));
   return CommitObject(model,item,null,answer=>{
+   bool other=tile.UnderId!=(model.AutoTile==null?"":model.AutoTile.UnderId);
    model.AutoTile=tile;
+   if(other&&answer>=2)foreach(var level in p.Scenes)foreach(var map in level.Maps.Where(m=>!m.High).ToArray())foreach(var c in map.Cells.Where(c=>AutoTile.Owns(c,model.Id)).ToArray())p.LayUnder(level,map,model,c.X,c.Y);
    if(p.ObjectBrush(model)==null)p.SceneBrushes.Add(DefaultObjectBrush(model));
    p.SyncObjectBrush(model);
   },"autotile");
@@ -121,6 +123,11 @@ partial class Studio {
    var border=Put(d,new CheckBox{Text=BF("Connect to scene border","Conectar na borda da cena"),Checked=tile.JoinBorder},16,318,218,27);
    Title(d,BF("Fill for me","Preencher sozinho"),16,356,218).ForeColor=mint;
    var status=Put(d,new Label(),16,528,218,90);status.ForeColor=dim;
+   Title(d,BF("Paint below it","Pintar por baixo"),16,622,218).ForeColor=mint;
+   var under=Put(d,new GraphiteCombo(),16,648,218,28);InitList(under);under.Items.Add(BF("Nothing","Nada"));
+   foreach(var m in p.Prefabs.Where(m=>m!=model&&m.AutoTile!=null&&m.AutoTile.UnderId!=model.Id))under.Items.Add(m);
+   under.SelectedIndex=Math.Max(0,under.Items.IndexOf(p.Prefabs.Find(m=>m.Id==tile.UnderId)??(object)""));
+   hints.SetToolTip(under,BF("Painting this object also lays the chosen one under it, so two paths blend. Both need the same size in the scene.","Pintar este objeto também coloca o escolhido por baixo, e os dois caminhos se misturam. Os dois precisam do mesmo tamanho na cena."));
    Title(d,BF("Click what connects in each tile","Clique no que conecta em cada tile"),254,10,480).ForeColor=mint;
    var frame=Put(d,new Panel{AutoScroll=true},254,40,480,600);frame.BackColor=ink;
    var sheet=Put(frame,new Surface(),0,0,100,100);sheet.BackColor=ink;
@@ -304,7 +311,7 @@ partial class Studio {
    trial.MouseDown+=test;trial.MouseMove+=(s,e)=>{if(e.Button!=MouseButtons.None)test(s,e);};
    d.CancelButton=Btn(d,Ui.T("Cancel"),750,640,112,d.Close);
    Btn(d,Ui.T("Apply"),870,640,124,()=>{
-    item.Collidable=solid.Checked;tile.JoinBorder=border.Checked;tile.CellSize=(int)cell.Value;
+    item.Collidable=solid.Checked;tile.JoinBorder=border.Checked;tile.CellSize=(int)cell.Value;var low=under.SelectedItem as Prefab;tile.UnderId=low==null?"":low.Id;
     if(SaveAutoTile(model,item,tile))d.DialogResult=DialogResult.OK;
    },true);
    if(find(tile.ImageId)==null){tile.ImageId=item.Sprites[0].Frame.AssetId;guess();}

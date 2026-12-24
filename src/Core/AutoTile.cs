@@ -17,6 +17,8 @@ public sealed partial class AutoTile {
  public string ImageId="";
  public int Columns=1,Rows=1,CellSize=32;
  public bool Corners,JoinBorder;
+ // Object painted below this one, such as dirt under loose stones. It makes two paths blend.
+ [DefaultValue("")] public string UnderId="";
  public List<AutoTileRule> Rules=new List<AutoTileRule>();
  Dictionary<int,AutoTileRule[]> cache;
  internal void Touch(){cache=null;}
@@ -142,6 +144,18 @@ public partial class Project {
    list.Add(v);
   }
   brush.Variants=list;
+ }
+ // Lays the object below on its own map, always under this one. What is already there stays.
+ internal bool LayUnder(Scene scene,TilePlane map,Prefab model,int x,int y){
+  if(model.AutoTile==null||String.IsNullOrEmpty(model.AutoTile.UnderId)||model.AutoTile.UnderId==model.Id)return false;
+  var below=Prefabs.Find(m=>m.Id==model.AutoTile.UnderId);if(below==null||below.AutoTile==null||below.AutoTile.CellSize!=map.Size)return false;
+  var brush=ObjectBrush(below);int number=brush==null?map.Number-1:Math.Min(brush.Layer,map.Number-1);
+  var plane=scene.TerrainPlane(number,map.Size,false);
+  if(plane!=null&&plane.Get(x,y)!=null&&!AutoTile.IsAuto(plane.Get(x,y))||plane!=null&&AutoTile.Owns(plane.Get(x,y),below.Id))return false;
+  if(plane==null){string name=below.Name;for(int n=2;scene.Maps.Any(m=>m.Name==name);n++)name=below.Name+" "+n;plane=new TilePlane{Number=number,Size=map.Size,Name=name};}
+  scene.AddPlane(plane);
+  if(!plane.Set(x,y,below.AutoTile.Resolve(scene,plane,below.Id,x,y,below.Blueprint.Collidable)))return false;
+  RetileAround(scene,plane,x,y);return true;
  }
  internal bool Retile(Scene scene,TilePlane map,int x,int y){
   var cell=map.Get(x,y);if(!AutoTile.IsAuto(cell))return false;

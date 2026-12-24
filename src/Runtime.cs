@@ -22,7 +22,8 @@ partial class Studio {
   using(var provider=ScriptCompiler()){
    var opts=new CompilerParameters{GenerateExecutable=false,GenerateInMemory=dest==null,OutputAssembly=dest,WarningLevel=4};
    opts.ReferencedAssemblies.AddRange(new[]{"System.dll","System.Core.dll","System.Drawing.dll","System.Windows.Forms.dll",typeof(Asteria.Behaviour).Assembly.Location,Application.ExecutablePath});
-   var r=provider.CompileAssemblyFromSource(opts,text);
+   var open=WorldEdges.Open(text);var r=provider.CompileAssemblyFromSource(opts,open);
+   if(r.Errors.HasErrors&&open!=text)r=provider.CompileAssemblyFromSource(opts,text);
    if(r.Errors.HasErrors){
     var migrated=LegacyScript.RetrySource(text,r.Errors);
     if(migrated!=text)r=provider.CompileAssemblyFromSource(opts,migrated);

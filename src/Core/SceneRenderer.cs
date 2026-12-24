@@ -124,8 +124,10 @@ internal sealed partial class SceneRenderer:IDisposable {
      &&(layer==null||layer.Opacity==100)&&PreviewSprite(g,obj,projection,x,y)){drawnCount++;return;}
   if(obj.Rotation==0&&!obj.FlipX&&!obj.FlipY&&obj.Opacity==100&&(layer==null||layer.Opacity==100)
      &&projection.K==1&&obj.Clips.Count==0&&obj.Width%2==0&&obj.Height%2==0&&x==(int)x&&y==(int)y){
-   var bitmap=p.Assets[obj.Art].Image;
-   if(bitmap.Width==obj.Width&&bitmap.Height==obj.Height){
+   // A chosen content can use another image than the main one.
+   var frame=obj.CurrentFrame;Asset art=p.Assets[obj.Art];bool whole=frame==null||frame.Columns*frame.Rows==1&&mediaById.TryGetValue(frame.AssetId,out art);
+   var bitmap=whole?art.Image:null;
+   if(bitmap!=null&&bitmap.Width==obj.Width&&bitmap.Height==obj.Height){
     g.DrawImageUnscaled(bitmap,(int)x-obj.Width/2,(int)y-obj.Height/2);
     drawnCount++;return;
    }

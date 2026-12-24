@@ -142,7 +142,7 @@ partial class Studio {
   foreach(var o in run)o.StartDefaultAnimation();
   PhysicsReset();Dimensions();StartScripts();PhysicsBind();gameCamera.Snap();
   foreach(var music in run.Where(o=>o.Sound>=0&&(o.PlayAtStart||o.Legacy("Scenery")||o.Legacy("Player"))))Safe(()=>PlayItem(music));
-  Message(Ui.T("PLAY    •    ")+target.Name+"    •    "+W+" × "+H+Ui.T("    •    Esc returns to the editor"));
+  WarnAboutEdges(target);Message(Ui.T("PLAY    •    ")+target.Name+"    •    "+(target.InfiniteWorld?"∞":W+" × "+H)+Ui.T("    •    Esc returns to the editor"));
  }
  void Transition(){
   var target=pending;pending=null;bool ticking=timer.Enabled;timer.Stop();

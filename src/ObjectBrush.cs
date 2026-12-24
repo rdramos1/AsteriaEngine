@@ -65,7 +65,7 @@ partial class Studio {
    scene.AddPlane(paintMap);
    if(!paintMap.Set(x,y,autoPaint.AutoTile.Resolve(scene,paintMap,autoPaint.Id,x,y,autoPaint.Blueprint.Collidable)))return;
   }
-  mapTouched=true;p.RetileAround(scene,paintMap,x,y);
+  mapTouched=true;p.RetileAround(scene,paintMap,x,y);if(!erase)p.LayUnder(scene,paintMap,autoPaint,x,y);
  }
  static bool SameGround(TileCell a,TileCell b){return AutoTile.IsAuto(a)&&AutoTile.IsAuto(b)?a.Template==b.Template&&a.Part==b.Part:a.Same(b);}
  Point SnapPoint(Point pt){
