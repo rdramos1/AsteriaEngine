@@ -41,9 +41,9 @@ partial class Studio {
  void AddHierarchy(){PopulateTree();}
  void AddBranch(Item obj){
   if(filtering&&!matches.Contains(obj))return;
-  treeRows.Add(obj);if(children.ContainsKey(obj))parentsInTree.Add(obj);
+  treeRows.Add(obj);if(!children.ContainsKey(obj))return;parentsInTree.Add(obj);
   if(!filtering&&folded.Contains(BranchId(obj)))return;
-  if(children.ContainsKey(obj))foreach(var child in children[obj])AddBranch(child);
+  foreach(var child in children[obj])AddBranch(child);
  }
  System.Collections.Generic.Dictionary<Item,Item[]> children;
  void UpdateHierarchy(){

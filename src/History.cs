@@ -34,10 +34,11 @@ partial class Studio {
  int SelectionIndex{get{return pick==null?-1:scene.Items.IndexOf(pick);}}
  void InitHistory(){
   if(bundle==null)ReadPreferences();
+  lateEdit.Tick+=(s,e)=>{if(drag||rotating||origin!=null||freeStroke||stroking||groupOrigins!=null)return;lateEdit.Stop();settled=true;changeName=batch==0?null:changeName;FlushEdit();settled=false;};
   rescueTimer.Tick+=(s,e)=>SaveRecovery();
   if(!testing)rescueTimer.Start();
   FormClosed+=(s,e)=>{
-   rescueTimer.Dispose();
+   rescueTimer.Dispose();lateEdit.Dispose();
    if(recovery!=null)recovery.Discard();
   };
  }
@@ -45,7 +46,7 @@ partial class Studio {
   if(historyJump||bundle!=null)return;
   if(recovery!=null)recovery.Discard();
   recovery=new RecoverySession(RecoveryFolder);
-  queued=null;
+  queued=null;lateEdit.Stop();
   diskVersion=VersionOf(path);
   history.Reset(p,SelectionIndex);unfinished=false;
   ShowHistory();
@@ -56,6 +57,7 @@ partial class Studio {
    Message(Ui.T("Recovery failed • ")+recovery.LastError);queued=null;
   }
   if(!dirty||queued==history.Current||history.Current==null)return;
+  if(!testing&&!recovery.Rested)return;
   queued=history.Current;
   recovery.Queue(queued);
  }
@@ -89,9 +91,17 @@ partial class Studio {
  }
  void FlushEdit(){
   if(!unfinished||batch>0||historyJump||run!=null||p==null||bundle!=null)return;
-  history.Record(p,SelectionIndex,changeName??(pick==null?Ui.T("Project"):Ui.T("Edit ")+pick.Name));
+  if(!settled)drawing.Doubt=true;settled=false;lateEdit.Stop();Timed("step",()=>history.Record(p,SelectionIndex,changeName??(pick==null?Ui.T("Project"):Ui.T("Edit ")+pick.Name)));
   unfinished=false;dirty=history.Dirty;
-  ShowHistory();Caption();
+  Timed("panels",ShowHistory);Caption();
+ }
+ // settled: the step only added, moved or removed objects, and the view already saw it.
+ bool settled;readonly System.Windows.Forms.Timer lateEdit=new System.Windows.Forms.Timer{Interval=700};
+ // Small settings that change many times in a row become one step when they rest.
+ void TrackLater(){
+  if(historyJump||run!=null||bundle!=null)return;
+  if(unfinished&&!lateEdit.Enabled)return;
+  unfinished=true;dirty=true;Caption();lateEdit.Stop();lateEdit.Start();if(testing)FlushEdit();
  }
  void Track(string what=null){
   if(historyJump||run!=null||bundle!=null)return;
@@ -111,7 +121,7 @@ partial class Studio {
   string cardId=activeBrush==null?null:activeBrush.Id;
   int cardIndex=presets.SelectedIndex;
   string armedId=armedObject==null?null:armedObject.Id;
-  var restored=target.Restore(true);
+  var restored=target.Restore(true,p,history.Current);
   var title=Math.Abs(direction)>1?Ui.T("Recovered state • ")+target.Summary:direction<0?Ui.T("Undone • ")+history.Current.Summary:Ui.T("Redone • ")+target.Summary;
   historyJump=true;
   try{
@@ -159,7 +169,7 @@ partial class Studio {
   if(!z&&!y)return false;
   var edit=inputs.FirstOrDefault(t=>t.Focused);
   if(edit!=null&&edit.Modified&&edit.CanUndo&&z&&!e.Shift){edit.Undo();return true;}
-  Safe(()=>Jump(y||e.Shift?1:-1));return true;
+  Safe(()=>Timed("undo",()=>Jump(y||e.Shift?1:-1)));return true;
  }
  void VerifyHistory(string dir){
   SetProject(Project.ClassicFixture(),null);

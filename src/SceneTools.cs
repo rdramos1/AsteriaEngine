@@ -41,9 +41,9 @@ partial class Studio {
  readonly List<ToolButton> paintButtons=new List<ToolButton>();
  readonly NumericUpDown paintSize=new NumericUpDown(),paintAmount=new NumericUpDown();
  readonly Label paintSizeLabel=new Label(),paintAmountLabel=new Label(),paintName=new Label();
- readonly ToolButton[] levelButtons=new ToolButton[3];
+ readonly ToolButton[] levelButtons=new ToolButton[4];readonly Label storeyLabel=new Label();readonly NumericUpDown storeyBox=new NumericUpDown();
  ToolButton paintGrid;Button paintSetup,paintStop;
- bool syncingBar;
+ bool syncingBar;const int RadiusLimit=1536;
  ToolButton Tool(Control parent,string glyph,int x,int y,Action action){
   var b=Put(parent,new ToolButton{Glyph=glyph,FlatStyle=FlatStyle.Flat,Cursor=Cursors.Hand,TabStop=false},x,y,34,30);
   b.FlatAppearance.BorderSize=0;b.Click+=delegate{Safe(action);};return b;
@@ -53,7 +53,9 @@ partial class Studio {
   for(int i=0;i<3;i++){int n=i;sceneButtons[i]=Tool(bar,new[]{"move","box","lasso"}[i],292+i*36,5,()=>SetSceneTool((SceneTool)n));}
   view.Controls.Add(paintBar);paintBar.Visible=false;paintBar.Cursor=Cursors.Default;paintBar.BackColor=panel;paintBar.SetBounds(8,8,520,40);
   for(int i=0;i<5;i++){int n=i;paintButtons.Add(Tool(paintBar,"one",6+i*36,5,()=>SetPaintTool(n)));}
-  for(int i=0;i<3;i++){int n=i;levelButtons[i]=Tool(paintBar,"",6+i*92,41,()=>SetAutoLevel(n));levelButtons[i].Width=88;levelButtons[i].Caption="";}
+  for(int i=0;i<4;i++){int n=i;levelButtons[i]=Tool(paintBar,"",6+i*92,41,()=>SetAutoLevel(n));levelButtons[i].Width=88;levelButtons[i].Caption="";}
+  Put(paintBar,storeyLabel,374,45,60,22);Put(paintBar,storeyBox,438,44,48,24);storeyLabel.TextAlign=ContentAlignment.MiddleRight;storeyLabel.ForeColor=dim;storeyBox.BackColor=ink;storeyBox.Minimum=1;storeyBox.Maximum=MostStoreys;
+  storeyBox.ValueChanged+=delegate{if(!syncingBar)Safe(()=>SetAutoStorey((int)storeyBox.Value-1));};
   paintGrid=Tool(paintBar,"grid",0,5,()=>{var b=p.ObjectBrush(armedObject);if(b==null)return;b.Snap=!b.Snap;ClearMarks();SyncPaintBar();});
   Put(paintBar,paintSizeLabel,0,9,70,22);Put(paintBar,paintSize,0,8,58,24);Put(paintBar,paintAmountLabel,0,9,60,22);Put(paintBar,paintAmount,0,8,48,24);
   paintSizeLabel.TextAlign=paintAmountLabel.TextAlign=ContentAlignment.MiddleRight;paintSizeLabel.ForeColor=paintAmountLabel.ForeColor=dim;paintSize.BackColor=paintAmount.BackColor=ink;
@@ -61,10 +63,10 @@ partial class Studio {
   paintAmount.ValueChanged+=delegate{if(!syncingBar&&armedObject!=null&&autoPaint==null){if(activeBrush.Natural)activeBrush.Fill=(int)paintAmount.Value;else activeBrush.Amount=(int)paintAmount.Value;ClearMarks();}};
   tileRadius.Maximum=32;tileRadius.ValueChanged+=delegate{SyncPaintBar();};radiusControl.ValueChanged+=delegate{SyncPaintBar();};
   paintSetup=Btn(paintBar,"",0,4,84,()=>ObjectBrushDialog(armedObject));paintStop=Btn(paintBar,"",0,4,62,ExitPaint);
-  InitMix();SceneToolTexts();
+  InitMix();InitSeed();SceneToolTexts();
  }
  void SceneToolTexts(){
-  if(paintSetup==null)return;paintMix.Text=BF("Contents","Conteúdos");hints.SetToolTip(paintMix,BF("Choose what this brush paints","Escolher o que este pincel pinta"));
+  if(paintSetup==null)return;paintMix.Text=BF("Contents","Conteúdos");SeedTexts();hints.SetToolTip(paintMix,BF("Choose what this brush paints","Escolher o que este pincel pinta"));
   paintSetup.Text=BF("Settings","Ajustes");paintStop.Text=BF("Stop","Parar");
   hints.SetToolTip(sceneButtons[0],BF("Select and move (V)","Selecionar e mover (V)"));
   hints.SetToolTip(sceneButtons[1],BF("Select with a box (M). Shift adds, Ctrl takes out.","Selecionar com caixa (M). Shift soma, Ctrl tira."));
@@ -106,7 +108,7 @@ partial class Studio {
   bool sized=tiles?tool==4:tool==1;
   paintSizeLabel.Visible=paintSize.Visible=sized;
   if(sized){
-   paintSizeLabel.Text=BF("Size","Tamanho");paintSize.Minimum=1;paintSize.Maximum=tiles?32:512;if(!tiles)paintSize.Minimum=8;
+   paintSizeLabel.Text=BF("Size","Tamanho");paintSize.Minimum=1;paintSize.Maximum=tiles?32:RadiusLimit;if(!tiles)paintSize.Minimum=8;
    paintSize.Value=Math.Max(paintSize.Minimum,Math.Min(paintSize.Maximum,tiles?tileRadius.Value:b.Radius));
    paintSizeLabel.Left=x;paintSize.Left=x+74;x+=138;
   }
@@ -116,18 +118,21 @@ partial class Studio {
    paintAmount.Minimum=dense?10:1;paintAmount.Maximum=dense?400:32;paintAmount.Increment=dense?10:1;paintAmount.Value=dense?b.Fill:b.Amount;paintAmountLabel.Left=x;paintAmount.Left=x+(dense?84:64);x+=dense?144:118;
   }
   paintMix.Visible=!tiles&&Mixable(b);if(paintMix.Visible){paintMix.Left=x+8;x+=112;}
-  var high=tiles?autoPaint.AutoTile.High:null;paintBar.Height=high==null?40:76;
-  Asset sheet=null;if(high!=null)mediaById.TryGetValue(autoPaint.AutoTile.ImageId,out sheet);
-  for(int i=0;i<3;i++){
-   var button=levelButtons[i];button.Visible=high!=null&&(i<2||high.HasRamps);if(!button.Visible)continue;
-   button.Caption=i==0?BF("Ground","Chão"):i==1?BF("High","Alto"):BF("Ramp","Rampa");button.Chosen=i==autoLevel;button.Art=sheet==null?null:sheet.Image;
+  var high=tiles?autoPaint.AutoTile.High:null;var step=tiles?autoPaint.AutoTile.Low:null;bool tall=high!=null||step!=null;paintBar.Height=!tall&&!dense?40:76;SyncSeed(b,dense);
+  int spot=6;
+  foreach(int i in new[]{0,1,3,2}){
+   var button=levelButtons[i];button.Visible=tall&&(i==0||i==1&&high!=null||i==2&&high!=null&&high.HasRamps||i==3&&step!=null);if(!button.Visible)continue;button.Left=spot;spot+=92;
+   var kind=i==3?step:high;Asset sheet;mediaById.TryGetValue(kind!=null&&kind.Image!=""?kind.Image:autoPaint.AutoTile.ImageId,out sheet);
+   button.Caption=i==3?BF("Low","Baixo"):i==0?BF("Ground","Chão"):i==1?BF("High","Alto"):BF("Ramp","Rampa");button.Chosen=i==autoLevel;button.Art=sheet==null?null:sheet.Image;
    if(sheet!=null){
-    var t=autoPaint.AutoTile;var rule=i==0?t.Match(0,0,0):null;var c=new TileCell{Columns=t.Columns,Rows=t.Rows,Column=i==0?rule.Column:i==1?high.Column+3:high.LeftColumn>=0?high.LeftColumn:high.RightColumn,Row=i==0?rule.Row:i==1?high.Wall:high.LeftColumn>=0?high.LeftRow:high.RightRow};
+    var t=autoPaint.AutoTile;var rule=i==0?t.Match(0,0,0):null;var c=new TileCell{Columns=t.Columns,Rows=t.Rows,Column=i==0?rule.Column:i!=2?kind.Column+3:high.LeftColumn>=0?high.LeftColumn:high.RightColumn,Row=i==0?rule.Row:i==3?kind.Row+3:i==1?high.Wall:high.LeftColumn>=0?high.LeftRow:high.RightRow};
     button.Region=c.Region(sheet.Image);
    }
-   hints.SetToolTip(button,i==0?BF("Paint the flat ground","Pintar o chão plano"):i==1?BF("Paint high ground. The cliff comes by itself.","Pintar o terreno alto. O paredão vem sozinho."):BF("Click beside the high ground to place a ramp","Clique ao lado do terreno alto para pôr uma rampa"));button.Invalidate();
+   hints.SetToolTip(button,i==3?BF("Paint a low step. Anybody walks over it.","Pintar um degrau baixo. Dá para passar por cima andando."):i==0?BF("Paint the flat ground","Pintar o chão plano"):i==1?BF("Paint high ground. The cliff comes by itself.","Pintar o terreno alto. O paredão vem sozinho."):high.AllWays?BF("Click on any side or corner of the high ground to place a ramp","Clique em qualquer lado ou canto do terreno alto para pôr uma rampa"):BF("Click beside the high ground to place a ramp","Clique ao lado do terreno alto para pôr uma rampa"));button.Invalidate();
   }
-  paintSetup.Left=x+8;paintStop.Left=x+96;paintBar.Width=x+164;paintBar.BringToFront();syncingBar=false;SyncMix();
+  storeyLabel.Visible=storeyBox.Visible=tall;storeyLabel.Left=spot;storeyBox.Left=spot+64;storeyLabel.Text=BF("Storey","Andar");storeyBox.Enabled=autoLevel>0;storeyBox.Value=autoLevel>0?Math.Min(MostStoreys,autoStorey+1):1;
+  hints.SetToolTip(storeyBox,BF("1 stands on the ground. Paint with 2 on top of 1, 3 on top of 2.","O 1 fica no chão. Pinte com o 2 em cima do 1, com o 3 em cima do 2."));
+  paintSetup.Left=x+8;paintStop.Left=x+96;paintBar.Width=Math.Max(x+164,tall?spot+120:dense?452:0);paintBar.BringToFront();syncingBar=false;SyncMix();
  }
 
  // Fill a whole rectangle or circle with objects ------------------------
@@ -228,7 +233,7 @@ partial class Studio {
    if(e.Button!=MouseButtons.Left)return false;
    boxMode=(keys&Keys.Control)!=0?-1:(keys&Keys.Shift)!=0?1:0;
    if(!empty&&boxMode==0&&(RotateHit(e.Location)||HandleAt(e.Location)))return false;
-   var top=scene.SortByLayer(scene.Items).LastOrDefault(a=>Selectable(a)&&Hit(a,q));
+   var top=TopAt(q);
    if(!empty&&boxMode==0&&top!=null&&groupItems.Contains(top))return false;
    boxActive=true;boxFrom=boxTo=q;boxBase=new HashSet<Item>(boxMode==0?new List<Item>():groupItems);boxHits=new HashSet<Item>(boxBase);
   }else return false;
@@ -273,7 +278,7 @@ partial class Studio {
   if(sceneTool!=SceneTool.Brush){
    var area=BoxArea();
    if(area.Width<3/Zoom&&area.Height<3/Zoom){
-    var q=boxFrom;var hit=scene.SortByLayer(scene.Items).LastOrDefault(a=>Selectable(a)&&Hit(a,q));
+    var hit=TopAt(boxFrom);
     boxHits=new HashSet<Item>(boxBase);if(hit!=null&&!boxHits.Remove(hit)&&boxMode>=0)boxHits.Add(hit);
    }
   }
@@ -286,7 +291,8 @@ partial class Studio {
   }
   if(!boxActive)return;
   var clip=Viewport().Clip;
-  using(var pen=new Pen(Color.Gold,2/Zoom))foreach(var o in boxHits){var b=ItemBounds(o);if(b.IntersectsWith(clip))g.DrawRectangle(pen,b.X,b.Y,b.Width,b.Height);}
+  if(boxHits.Count>48)Outlines(g,boxHits,Color.Gold);
+  else using(var pen=new Pen(Color.Gold,2/Zoom))foreach(var o in boxHits){var b=ItemBounds(o);if(b.IntersectsWith(clip))g.DrawRectangle(pen,b.X,b.Y,b.Width,b.Height);}
   if(sceneTool==SceneTool.Brush)return;
   var area=BoxArea();using(var fill=new SolidBrush(Color.FromArgb(38,mint)))using(var pen=new Pen(mint,1.5f/Zoom)){pen.DashStyle=DashStyle.Dash;g.FillRectangle(fill,area);g.DrawRectangle(pen,area.X,area.Y,area.Width,area.Height);}
  }

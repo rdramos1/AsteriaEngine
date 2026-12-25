@@ -125,17 +125,25 @@ partial class Studio {
   foreach(TreeNode child in n.Nodes)foreach(var node in Nodes(child))yield return node;
  }
  void StyleList(ListBox l){
-  l.DrawMode=DrawMode.OwnerDrawFixed;l.ItemHeight=l==objects?26:32;l.HorizontalScrollbar=false;l.BackColor=panel;
+  l.DrawMode=DrawMode.OwnerDrawFixed;l.ItemHeight=32;l.HorizontalScrollbar=false;l.BackColor=panel;
   l.DrawItem+=(s,e)=>{
    if(e.Index<0||e.Index>=l.Items.Count)return;
-   bool chosen=(e.State&DrawItemState.Selected)!=0||l==objects&&groupItems.Contains(l.Items[e.Index] as Item);var rect=e.Bounds;
+   DrawRow(e,l.Items[e.Index],(e.State&DrawItemState.Selected)!=0,false);
+  };
+ }
+ void StyleRows(){
+  objects.BackColor=panel;
+  objects.DrawItem+=(s,e)=>{var row=objects.Items[e.Index];DrawRow(e,row,(e.State&DrawItemState.Selected)!=0||row is Item&&groupSet.Contains((Item)row),true);};
+ }
+ void DrawRow(DrawItemEventArgs e,object row,bool chosen,bool branches){
+   var rect=e.Bounds;
    using(var b=new SolidBrush(panel))e.Graphics.FillRectangle(b,rect);
    if(chosen)EditorShape.Fill(e.Graphics,Rectangle.Inflate(rect,-1,-1),active,7);
-   var item=l.Items[e.Index] as Item;
-   if(l==objects&&!filtering&&parentsInTree.Contains(l.Items[e.Index]))
-    TextRenderer.DrawText(e.Graphics,folded.Contains(BranchId(l.Items[e.Index]))?"▸":"▾",Font,new Rectangle(4,rect.Top,19,rect.Height),mint,TextFormatFlags.VerticalCenter|TextFormatFlags.HorizontalCenter);
-   string text=l.Items[e.Index].ToString();
-   if(l.Items[e.Index] is Asteria.Widget)text=new string(' ',6+4*scene.Canvas.Depth((Asteria.Widget)l.Items[e.Index]))+"↳  "+text;
+   var item=row as Item;
+   if(branches&&!filtering&&parentsInTree.Contains(row))
+    TextRenderer.DrawText(e.Graphics,folded.Contains(BranchId(row))?"▸":"▾",Font,new Rectangle(4,rect.Top,19,rect.Height),mint,TextFormatFlags.VerticalCenter|TextFormatFlags.HorizontalCenter);
+   string text=row.ToString();
+   if(row is Asteria.Widget)text=new string(' ',6+4*scene.Canvas.Depth((Asteria.Widget)row))+"↳  "+text;
    if(item!=null){
     var layer=scene.Layer(item.Layer);
     text=(layer==null?"":!layer.Visible?"[–] ":layer.Locked?"[L] ":"")+(String.IsNullOrEmpty(item.PrefabId)?"":"◇ ")+item.Name;
@@ -145,7 +153,6 @@ partial class Studio {
     TextRenderer.DrawText(e.Graphics,item.Layer.ToString(),Font,new Rectangle(rect.Width-40,rect.Top,34,rect.Height),dim,TextFormatFlags.VerticalCenter|TextFormatFlags.Right);
    }
    TextRenderer.DrawText(e.Graphics,text,Font,new Rectangle(item==null?23:44,rect.Top,rect.Width-(item==null?31:84),rect.Height),chosen?Color.White:Color.Gainsboro,TextFormatFlags.VerticalCenter|TextFormatFlags.EndEllipsis|TextFormatFlags.NoPrefix);
-  };
  }
  void StyleCombo(ComboBox c){
   c.FlatStyle=FlatStyle.Flat;c.BackColor=tile;c.DrawMode=DrawMode.OwnerDrawFixed;c.ItemHeight=20;

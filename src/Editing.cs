@@ -34,7 +34,7 @@ partial class Studio {
   pick.Width=w;pick.Height=h;Sync();Changed();
   Message(pick.Name+"   •   "+w+" × "+h+" px    •    X "+pick.X+"   Y "+pick.Y);
  }
- void EndDrag(){FinishSelect();FinishGroup();EndRect();FinishFree();EndStroke();panning=false;rotating=false;drag=false;origin=null;view.Capture=false;Sync();FlushEdit();}
+ void EndDrag(){bool moved=drag||rotating||origin!=null;FinishSelect();FinishGroup();EndRect();FinishFree();EndStroke();panning=false;rotating=false;drag=false;origin=null;view.Capture=false;Sync();settled=moved;FlushEdit();settled=false;}
 }
 
 

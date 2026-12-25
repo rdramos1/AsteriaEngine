@@ -13,12 +13,17 @@ public partial class Scene {
  public Point ChunkAt(int x,int y){return new Point((int)Math.Floor((double)x/ChunkPixels),(int)Math.Floor((double)y/ChunkPixels));}
  internal Scene WindowCopy(){
   var s=(Scene)MemberwiseClone();s.Items=new List<Item>();
-  s.Maps=Maps.Select(m=>new TilePlane{Id=m.Id,Number=m.Number,Name=m.Name,Family=m.Family,Size=m.Size,High=m.High}).ToList();return s;
+  s.Maps=Maps.Select(m=>new TilePlane{Id=m.Id,Number=m.Number,Name=m.Name,Family=m.Family,Size=m.Size,High=m.High,Low=m.Low,Storey=m.Storey}).ToList();return s;
  }
  internal void CheckChunks(){
   if(TileSize<4||TileSize>1024||ChunkTiles<4||ChunkTiles>256||ActiveRadius<1||ActiveRadius>8||PreloadRadius<ActiveRadius||PreloadRadius>12)
    throw new InvalidDataException("Invalid world streaming settings.");
  }
+}
+
+public partial class Item {
+ // Position in the scene list while a world is streamed, counted from 1. Zero for what is created during the game.
+ internal int StreamRank;
 }
 
 // Immutable authoring data is the backing store. Only the active window enters physics.
@@ -51,7 +56,7 @@ internal sealed class WorldChunks {
  readonly HashSet<Point> active=new HashSet<Point>();
  readonly Stack<Buffer> pool=new Stack<Buffer>();
  readonly Dictionary<string,int> rank=new Dictionary<string,int>();
- readonly Scene source;
+ internal readonly Scene source;
  internal readonly Scene window;
  Point last=new Point(int.MinValue,int.MinValue);
  int spanX,spanY;
@@ -71,14 +76,21 @@ internal sealed class WorldChunks {
     !String.IsNullOrEmpty(i.ParentId)||parents.Contains(i.Id)||i.Body.Mode!=Asteria.BodyMode.Manual||
     i.Clips.Count!=0||i.Legacy("Pickup")||i.Legacy("Hazard")||i.Id==s.Camera.TargetId||pinned(i)||
     i.Width>s.ChunkPixels||i.Height>s.ChunkPixels||i.BoxWidth+Math.Abs((long)i.OffsetX)*2>s.ChunkPixels||i.BoxHeight+Math.Abs((long)i.OffsetY)*2>s.ChunkPixels)
-    run.Add(i.Copy());
+    {var copy=i.Copy();copy.StreamRank=n;run.Add(copy);}
    else At(s.ChunkAt(i.X,i.Y)).objects.Add(i);
   }
   for(int m=0;m<s.Maps.Count;m++){
    var map=s.Maps[m];foreach(var c in map.Cells)At(s.ChunkAt(c.X*map.Size,c.Y*map.Size)).tiles.Add(Tuple.Create(m,c));
   }
  }
- int Rank(Item item){int value;return rank.TryGetValue(item.Id,out value)?value:int.MaxValue;}
+ static int Rank(Item item){return item.StreamRank==0?int.MaxValue:item.StreamRank;}
+ // Both lists are already in order, so they are joined in one pass. Equal places keep the older object first.
+ static void Join(List<Item> list,List<Item> arriving){
+  var added=arriving.OrderBy(Rank).ToArray();var kept=list.ToArray();
+  for(int k=1;k<kept.Length;k++)if(Rank(kept[k-1])>Rank(kept[k])){kept=kept.OrderBy(Rank).ToArray();break;}
+  list.Clear();int i=0,j=0;
+  while(i<kept.Length||j<added.Length)list.Add(j==added.Length||i<kept.Length&&Rank(kept[i])<=Rank(added[j])?kept[i++]:added[j++]);
+ }
  void Queue(Point key){
   Page page;if(warm.ContainsKey(key)||!pages.TryGetValue(key,out page))return;
   var b=pool.Count>0?pool.Pop():new Buffer();if(b.items.Capacity+b.cells.Capacity>0)Reused++;
@@ -86,6 +98,7 @@ internal sealed class WorldChunks {
   warm[key]=Task.Run(()=>{
    if(saved==null)foreach(var item in page.objects)b.items.Add(item.Copy());
    else b.items.AddRange(Unpack(saved.GetAwaiter().GetResult()));
+   foreach(var item in b.items){int place;item.StreamRank=rank.TryGetValue(item.Id,out place)?place+1:0;}
    foreach(var pair in page.tiles)b.cells.Add(Tuple.Create(pair.Item1,pair.Item2.Copy()));
    return b;
   });
@@ -99,10 +112,10 @@ internal sealed class WorldChunks {
   int extra=source.PreloadRadius-source.ActiveRadius;
   Func<Point,int,bool> inside=(q,k)=>Math.Abs(q.X-center.X)<=x+k&&Math.Abs(q.Y-center.Y)<=y+k;
   var list=window.Items;
-  var existing=new HashSet<Item>(list);
+  HashSet<Item> existing=null;
   var leaving=new HashSet<Item>();
   foreach(var q in active.Where(q=>!inside(q,0)).ToArray()){
-   var b=warm[q].Result;
+   var b=warm[q].Result;if(existing==null)existing=new HashSet<Item>(list);
    // A script can start following a formerly static item after the world was partitioned.
    // Promote it out of the page before eviction. The saved page must not resurrect a duplicate.
    b.items.RemoveAll(i=>!existing.Contains(i)||i==camera.Target||i.KeyboardControl||i.Body.Mode!=Asteria.BodyMode.Manual);
@@ -126,16 +139,16 @@ internal sealed class WorldChunks {
   if((long)(2*rx+1)*(2*ry+1)>pages.Count){
    foreach(var k in pages.Keys)if(inside(k,extra))Queue(k);
   }else for(int i=-rx;i<=rx;i++)for(int j=-ry;j<=ry;j++)Queue(new Point(center.X+i,center.Y+j));
-  bool reorder=false;
+  var arriving=new List<Item>();
   foreach(var pair in warm){
    if(!inside(pair.Key,0)||!active.Add(pair.Key))continue;
    // Never let a teleport expose a missing collider.
    visited.Add(pair.Key);
    var b=pair.Value.GetAwaiter().GetResult();
-   list.AddRange(b.items);reorder|=b.items.Count>0;
+   arriving.AddRange(b.items);
    foreach(var t in b.cells)window.Maps[t.Item1].Set(t.Item2.X,t.Item2.Y,t.Item2);
   }
-  if(reorder){var sorted=list.OrderBy(Rank).ToArray();list.Clear();list.AddRange(sorted);}
+  if(arriving.Count!=0)Join(list,arriving);
  }
 }
 
@@ -152,9 +165,11 @@ public sealed partial class FolderProject {
   var doc=node.OwnerDocument;var pages=new Dictionary<string,XmlElement>();
   Func<string,XmlElement> page=key=>{XmlElement e;if(!pages.TryGetValue(key,out e))pages.Add(key,e=doc.CreateElement("Chunk"));return e;};
   int i=0;var items=node["Items"];
-  if(items!=null)foreach(var child in items.ChildNodes.OfType<XmlElement>().ToArray()){
+  // Replacing children one by one walks the whole list every time, so the list is built again.
+  var children=items==null?new XmlElement[0]:items.ChildNodes.OfType<XmlElement>().ToArray();if(items!=null)items.RemoveAll();
+  foreach(var child in children){
    var o=model.Items[i++];var q=model.ChunkAt(o.X,o.Y);string key=q.X+"_"+q.Y;var group=page(key);if(group["Items"]==null)group.AppendChild(doc.CreateElement("Items"));
-   var part=doc.CreateElement("Part");part.SetAttribute("chunk",key);part.SetAttribute("id",o.Id);items.ReplaceChild(part,child);group["Items"].AppendChild(child);
+   var part=doc.CreateElement("Part");part.SetAttribute("chunk",key);part.SetAttribute("id",o.Id);items.AppendChild(part);group["Items"].AppendChild(child);
   }
   foreach(XmlElement plane in node.SelectNodes("Maps/TilePlane")){
    string id=Value(plane,"Id");var map=model.Maps.First(m=>m.Id==id);var cells=plane["Cells"];if(cells==null)continue;
@@ -177,8 +192,10 @@ public sealed partial class FolderProject {
   var found=new Dictionary<string,XmlElement>();foreach(var page in pages)foreach(XmlElement item in page.SelectNodes("Items/Item"))found[Value(item,"Id")]=item;
   var items=node["Items"];
   if(items!=null){
-   foreach(var part in items.ChildNodes.OfType<XmlElement>().Where(e=>e.Name=="Part").ToArray()){
-    XmlElement item;string id=part.GetAttribute("id");if(found.TryGetValue(id,out item)){items.ReplaceChild(doc.ImportNode(item,true),part);found.Remove(id);}else items.RemoveChild(part);
+   var parts=items.ChildNodes.OfType<XmlElement>().ToArray();items.RemoveAll();
+   foreach(var part in parts){
+    if(part.Name!="Part"){items.AppendChild(part);continue;}
+    XmlElement item;string id=part.GetAttribute("id");if(found.TryGetValue(id,out item)){items.AppendChild(doc.ImportNode(item,true));found.Remove(id);}
    }
    foreach(var item in found.Values)items.AppendChild(doc.ImportNode(item,true));
   }

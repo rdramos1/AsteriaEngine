@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Drawing;
 using System.Windows.Forms;
 using System.Diagnostics;
+using System.IO;
 using System.Linq;
 partial class Studio {
  readonly Queue<Asteria.SceneEvent> signals=new Queue<Asteria.SceneEvent>();
@@ -32,7 +33,7 @@ partial class Studio {
   while(signals.Count!=0){
    var message=signals.Dequeue();
    if(++eventCount>1024)throw new InvalidOperationException(Ui.T("Over 1024 events per frame. Check for loops in ")+message.Name);
-   foreach(var component in live){
+   foreach(var component in live.Events){
     if(!physics.ContainsKey(component.Self)||removed.Contains(component.Self))continue;
     try{component.OnEvent(message);}
     catch(Exception ex){throw new Exception(component.Self.Name+" / "+component.GetType().Name+".OnEvent("+message.Name+") — "+ex.Message);}
@@ -63,8 +64,25 @@ partial class Studio {
   }
   return false;
  }
+ // Anything that makes the editor wait is written to a small local file, so a slow computer can be understood later.
+ static readonly object slowGate=new object();readonly List<string> slowParts=new List<string>();int slowDepth;
+ void Timed(string what,Action work){
+  if(testing){work();return;}
+  long start=Stopwatch.GetTimestamp();slowDepth++;
+  try{work();}finally{
+   slowDepth--;double ms=1000.0*(Stopwatch.GetTimestamp()-start)/Stopwatch.Frequency;
+   if(slowDepth>0){if(ms>=15)slowParts.Add(what+" "+ms.ToString("0"));}
+   else{
+    if(ms>=120){
+     string line=DateTime.Now.ToString("MM-dd HH:mm:ss")+"  "+what+" "+ms.ToString("0")+" ms  ("+String.Join(", ",slowParts)+")  build "+EditorBuild+"  zoom "+Zoom.ToString("0.###")+"  view "+view.Width+"x"+view.Height+"  objects "+scene.Items.Count+"  tiles "+scene.Maps.Sum(m=>m.Cells.Count)+"  selected "+groupItems.Count+"  cores "+Environment.ProcessorCount+"\r\n";
+     System.Threading.ThreadPool.QueueUserWorkItem(delegate{try{lock(slowGate){string file=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Asteria","slow.txt");if(File.Exists(file)&&new FileInfo(file).Length>60000)File.Delete(file);File.AppendAllText(file,line);}}catch(IOException){}catch(UnauthorizedAccessException){}});
+    }
+    slowParts.Clear();
+   }
+  }
+ }
  void PaintMeasured(Graphics g){
-  if(run==null){Draw(g);return;}
+  if(run==null){drawing.Busy=drag||rotating||origin!=null||freeStroke||stroking||panning||groupOrigins!=null;Timed("draw",()=>Draw(g));return;}
   long start=Stopwatch.GetTimestamp();Draw(g);
   lastPaint=1000.0*(Stopwatch.GetTimestamp()-start)/Stopwatch.Frequency;
   ProfileFrame();if(!paused&&!showStats)return;

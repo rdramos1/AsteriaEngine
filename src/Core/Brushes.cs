@@ -26,7 +26,7 @@ public sealed partial class SceneBrush {
  [XmlIgnore]public BrushMode Mode{get{return Grid?BrushMode.Grid:Area?BrushMode.Area:BrushMode.Free;}set{Grid=value==BrushMode.Grid;Area=value==BrushMode.Area;}}
  public string Symbol{get;set;}
  int radius=80,amount=3;
- public int Radius{get{return radius;}set{radius=Math.Max(8,Math.Min(512,value));}}
+ public int Radius{get{return radius;}set{radius=Math.Max(8,Math.Min(1536,value));}}
  public int Amount{get{return amount;}set{amount=Math.Max(1,Math.Min(32,value));}}
  public int Layer{get;set;}
  public int Spacing{get;set;}

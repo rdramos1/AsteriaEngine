@@ -125,7 +125,110 @@ partial class Studio {
    bmp.Save(data,System.Drawing.Imaging.ImageFormat.Png);return project.Add("High "+size+".png",data.ToArray(),false);
   }
  }
+ // Fences: straight, slanted, what goes between, thin lines by hand, erasing, bucket, blocking and saving.
+ void VerifyFences(string dir){
+  var masks=AutoTile.LinkMasks();var probe=new AutoTile{Links=true};
+  Expect(masks.Count==62&&masks.Distinct().Count()==62&&probe.Key(255)==15&&probe.Key(AutoTile.NE|AutoTile.N)==AutoTile.N&&probe.Key(AutoTile.NE|AutoTile.W|AutoTile.S)==(AutoTile.NE|AutoTile.W|AutoTile.S),"Links keep only free corners");
+  SetProject(Project.ClassicFixture(),null);applyAnswer=m=>2;var fence=NewObject("",null,"Fence");Asset sheet;
+  using(var bmp=new Bitmap(128,128))using(var data=new MemoryStream()){using(var g=Graphics.FromImage(bmp))g.Clear(Color.Brown);bmp.Save(data,System.Drawing.Imaging.ImageFormat.Png);sheet=p.Add("Fence.png",data.ToArray(),false);}
+  CacheMedia();var item=fence.Blueprint.Copy();AddObjectSprite(item,sheet);FitToContents(item);item.Collidable=true;
+  var tile=new AutoTile{ImageId=sheet.ResourceId,Columns=8,Rows=8,CellSize=32,Links=true};FillLinks(tile,0,0);SaveAutoTile(fence,item,tile);
+  scene.Items.Clear();scene.Maps.Clear();scene.Width=scene.Height=1600;ArmObject(fence);SetPaintTool(0);
+  Func<int,int,PointF> mid=(x,y)=>new PointF(x*32+16,y*32+16);Func<TilePlane> plane=()=>scene.Maps.Single(m=>m.Cells.Count>0);
+  Func<int,int,int> look=(x,y)=>{var c=plane().Get(x,y);return c==null?-1:masks[c.Row*8+c.Column];};
+  PointerStroke(MouseButtons.Left,mid(10,10),mid(14,14));
+  Expect(plane().Cells.Count(c=>c.Part==0)==5&&plane().Cells.Count(c=>c.Part==AutoTile.Between)==8&&look(10,10)==AutoTile.SE&&look(12,12)==(AutoTile.NW|AutoTile.SE),"A slanted fence links across the corners");
+  Expect(look(11,10)==(256|AutoTile.SW)&&look(10,11)==(256|AutoTile.NE)&&!plane().Get(11,10).Solid&&plane().Get(12,12).Solid,"The cells between carry the rails and stay open");
+  PointerStroke(MouseButtons.Left,mid(14,14),mid(18,14));Expect(look(14,14)==(AutoTile.NW|AutoTile.E)&&look(18,14)==AutoTile.W,"A slanted fence goes on straight");
+  PointerStroke(MouseButtons.Left,mid(12,10),mid(12,10));Expect(look(12,10)==AutoTile.SW,"Another post links to the nearest corner");
+  PointerStroke(MouseButtons.Right,mid(12,10),mid(12,10));PointerStroke(MouseButtons.Right,mid(12,12),mid(12,12));
+  Expect(plane().Get(12,12)==null&&plane().Get(12,11)==null&&plane().Get(11,12)==null&&plane().Get(11,10)!=null&&look(11,11)==AutoTile.NW,"Erasing a post removes its rails");
+  int all=plane().Cells.Count;PointerStroke(MouseButtons.Right,mid(11,10),mid(11,10));Expect(plane().Cells.Count==all,"The cells between follow the posts");
+  PointerStroke(MouseButtons.Left,mid(11,10),mid(11,10));Expect(look(11,10)==(AutoTile.W|AutoTile.S)&&plane().Get(10,11)==null&&look(11,11)==AutoTile.N,"A post in the corner makes it square");
+  // By hand the pointer goes through the cells beside the line.
+  Action<Point[]> draw=path=>{
+   scene.Maps.Clear();ArmObject(fence);var v=Viewport();Func<Point,MouseEventArgs> at=q=>{var s=Viewport().Screen(new Point(q.X*32+16,q.Y*32+16));return new MouseEventArgs(MouseButtons.Left,1,(int)Math.Round((double)s.X),(int)Math.Round((double)s.Y),0);};
+   PaintStart(at(path[0]));foreach(var q in path.Skip(1))PaintMove(at(q));EndStroke();};
+  Func<string> posts=()=>String.Join(" ",plane().Cells.Where(c=>c.Part==0).OrderBy(c=>c.Y).ThenBy(c=>c.X).Select(c=>c.X+","+c.Y));
+  draw(new[]{new Point(3,3),new Point(4,3),new Point(4,4),new Point(5,4),new Point(5,5),new Point(6,5),new Point(6,6)});string slim=posts();
+  Expect(plane().Cells.Count(c=>c.Part==0)<=5&&look(4,4)==(AutoTile.NW|AutoTile.SE),"Slanted lines by hand stay thin: "+slim);
+  draw(new[]{new Point(3,3),new Point(6,3),new Point(6,6),new Point(3,6),new Point(3,3)});Expect(plane().Cells.Count==12&&look(6,3)==(AutoTile.W|AutoTile.S),"Square corners stay square");
+  SetPaintTool(3);PointerStroke(MouseButtons.Left,mid(4,4),mid(4,4));Expect(plane().Cells.Count==16,"The bucket stays inside the fence");
+  // Nobody gets through a slanted fence.
+  scene.Maps.Clear();ArmObject(fence);SetPaintTool(0);PointerStroke(MouseButtons.Left,mid(10,20),mid(20,10));int leaks=0;
+  for(int way=0;way<3;way++)for(int start=0;start<32;start++){
+   var o=new Item{X=11*32+start*5,Y=12*32-start*3,Width=16,Height=10,Collidable=true};if(o.X/32+o.Y/32>27)continue;run=new List<Item>{o};PhysicsReset();
+   for(int i=0;i<90;i++){BeforeMotion();if(way!=1)o.X+=4;if(way!=2)o.Y+=4;ResolveMotion(.016f);if((o.X-16)/32.0+(o.Y-16)/32.0>30.2&&o.X/32<20&&o.Y/32<20)leaks++;}run=null;}
+  Expect(leaks==0,"A slanted fence stops who walks into it");
+  var file=Path.Combine(dir,"fence.ely");int count=plane().Cells.Count;p.Save(file);var copy=Project.Load(file);var saved=copy.Scenes[0].Maps.Single(m=>m.Cells.Count>0);
+  Expect(saved.Cells.Count==count&&saved.Cells.Count(c=>c.Part==AutoTile.Between)==20&&copy.Prefabs.Single(m=>m.Name=="Fence").AutoTile.Links,"Fences persist");copy.Release();
+  p.RefreshAutoTiles(fence);Expect(plane().Cells.Count==count,"Refreshing keeps the rails");
+  tile=fence.AutoTile.Copy();tile.Links=false;tile.Touch();SaveAutoTile(fence,fence.Blueprint.Copy(),tile);p.RefreshAutoTiles(fence);Expect(plane().Cells.Count==11,"Without links nothing is left between");
+ }
+ // Tall and low ground on top of each other, each storey on its own map.
+ void VerifyStoreys(string dir){
+  SetProject(Project.ClassicFixture(),null);applyAnswer=m=>2;var land=NewObject("",null,"Land");var sheet=HighFixture(p,16);Asset small;
+  using(var data=new MemoryStream()){sheet.Image.Save(data,System.Drawing.Imaging.ImageFormat.Png);small=p.Add("Low.png",data.ToArray(),false);}
+  CacheMedia();var item=land.Blueprint.Copy();AddObjectSprite(item,sheet);FitToContents(item);
+  var tile=new AutoTile{ImageId=sheet.ResourceId,Columns=9,Rows=6,CellSize=32};FillAutoTile(tile,1,0,0);tile.High=FindHigh(sheet.Image,tile);tile.Low=tile.High.Copy();tile.Low.Image=small.ResourceId;tile.Low.Block=false;tile.Low.LeftColumn=tile.Low.RightColumn=-1;
+  SaveAutoTile(land,item,tile);scene.Items.Clear();scene.Maps.Clear();scene.Width=scene.Height=1600;ArmObject(land);SetPaintTool(1);
+  Action<int,int,int,int> box=(x0,y0,x1,y1)=>PointerStroke(MouseButtons.Left,new PointF(x0*32+16,y0*32+16),new PointF(x1*32+16,y1*32+16));
+  Func<int,bool,TilePlane> at=(n,low)=>scene.TerrainPlane(p.ObjectBrush(land).Layer,32,true,n,low);
+  box(2,2,40,40);SetAutoLevel(3);SetAutoStorey(1);box(12,10,18,13);SetAutoStorey(0);box(8,6,24,20);SetAutoLevel(1);SetAutoStorey(2);box(13,11,15,11);SetAutoStorey(0);box(28,6,36,16);
+  Expect(String.Join(" ",scene.Maps.Select(m=>m.High?(m.Low?"L":"T")+m.Storey:"g"))=="g T0 L0 L1 T2","Storeys are drawn from the lowest up: "+String.Join(" ",scene.Maps.Select(m=>m.Rank)));
+  Expect(at(0,true).Cells.All(c=>c.Image==small.ResourceId&&c.Edges==0&&!c.Solid)&&at(0,false).Get(30,17).Solid&&at(2,false).Get(13,11).Image==sheet.ResourceId,"The low step has its own picture and lets through");
+  Expect(at(0,true).Get(10,21).Part==HighGround.Cliff&&at(0,true).Get(10,21).Row==tile.Low.Wall&&at(1,true).Get(14,14).Part==HighGround.Cliff,"Each storey has its cliff");
+  Func<double,double,double,double,Item> walk=(x,y,sx,sy)=>{var o=new Item{X=(int)(x*32),Y=(int)(y*32),Width=16,Height=10,Collidable=true};run=new List<Item>{o};PhysicsReset();for(int i=0;i<90;i++){BeforeMotion();o.X+=(int)(sx*4);o.Y+=(int)(sy*4);ResolveMotion(.016f);}run=null;return o;};
+  Expect(walk(20.5,23.5,0,-1).Y<13*32&&walk(5.5,16.5,1,0).X>16*32&&walk(32.5,19.5,0,-1).Y>17*32,"Walking over a low step, stopping at a tall one");
+  // The sampler and the eraser follow what is seen.
+  SetAutoLevel(0);testing=true;FollowStorey(new Point(13,12));Expect(autoLevel==1&&autoStorey==2,"Follows the tall one on top");FollowStorey(new Point(17,13));Expect(autoLevel==3&&autoStorey==1,"Follows the low one below it");
+  SetPaintTool(0);PointerStroke(MouseButtons.Right,new PointF(30*32+16,8*32+16),new PointF(30*32+16,8*32+16));Expect(at(0,false).Get(30,8)==null||at(0,false).Get(30,8).Part!=HighGround.Top,"Erasing goes to the storey that is seen");
+  SetAutoLevel(1);SetAutoStorey(2);SetPaintTool(0);Expect(p.Uses(small).Count>0,"The second picture counts as used");
+  int cells=scene.Maps.Sum(m=>m.Cells.Count);p.RefreshAutoTiles(land);Expect(scene.Maps.Sum(m=>m.Cells.Count)==cells,"Refreshing keeps every storey");
+  var file=Path.Combine(dir,"storeys.ely");p.Save(file);var copy=Project.Load(file);var back=copy.Scenes[0];
+  Expect(back.TerrainPlane(at(1,true).Number,32,true,1,true).Cells.Count==at(1,true).Cells.Count&&copy.Prefabs.Single(m=>m.Name=="Land").AutoTile.Low.Image==small.ResourceId&&back.WindowCopy().Maps.Count(m=>m.Low)==2,"Storeys persist");copy.Release();
+ }
+ // Ramps in the eight directions: placing, joining, walking, removing and saving.
+ void VerifyRampWays(string dir){
+  SetProject(Project.ClassicFixture(),null);applyAnswer=m=>2;
+  var land=NewObject("",null,"Land");var sheet=HighFixture(p,16);Asset ramps;
+  using(var bmp=new Bitmap(HighGround.RampColumns*16,HighGround.RampRows*16))using(var data=new MemoryStream()){using(var g=Graphics.FromImage(bmp))g.Clear(Color.Olive);bmp.Save(data,System.Drawing.Imaging.ImageFormat.Png);ramps=p.Add("Ramps.png",data.ToArray(),false);}
+  CacheMedia();var item=land.Blueprint.Copy();AddObjectSprite(item,sheet);FitToContents(item);
+  var tile=new AutoTile{ImageId=sheet.ResourceId,Columns=9,Rows=6,CellSize=32};FillAutoTile(tile,1,0,0);tile.High=FindHigh(sheet.Image,tile);tile.High.RampImage=ramps.ResourceId;
+  SaveAutoTile(land,item,tile);scene.Items.Clear();scene.Width=scene.Height=1600;ArmObject(land);SetAutoLevel(1);SetPaintTool(1);
+  PointerStroke(MouseButtons.Left,new PointF(10*32+16,10*32+16),new PointF(19*32+16,17*32+16));var high=scene.Maps.Single(m=>m.High);int hill=high.Cells.Count;
+  Expect(hill==90,"Hill for the ramps");SetAutoLevel(2);SetPaintTool(0);
+  Action<double,double> click=(x,y)=>{var at=new PointF((float)(x*32),(float)(y*32));PointerStroke(MouseButtons.Left,at,at);};Action<double,double> clear=(x,y)=>{var at=new PointF((float)(x*32),(float)(y*32));PointerStroke(MouseButtons.Right,at,at);};
+  Func<int,int,int> part=(x,y)=>{var c=high.Get(x,y);return c==null?-1:c.Part;};
+  click(9.5,13.5);click(20.5,13.5);click(14.5,19.6);click(14.5,9.4);click(9.4,20.2);click(20.6,20.2);click(9.4,9.4);click(20.6,9.4);
+  Expect(part(9,13)==3&&part(9,14)==4&&part(20,13)==5&&part(20,14)==6,"Side ramps fit on any row");
+  Expect(part(14,18)==7&&part(14,19)==8&&part(14,9)==9,"Front and back ramps");
+  Expect(Enumerable.Range(0,5).All(i=>part(new[]{9,9,9,10,10}[i],new[]{17,18,19,18,19}[i])==10+i&&part(new[]{20,20,20,19,19}[i],new[]{17,18,19,18,19}[i])==15+i),"Front corners");
+  Expect(Enumerable.Range(0,4).All(i=>part(new[]{10,9,9,9}[i],new[]{9,9,10,11}[i])==20+i&&part(new[]{19,20,20,20}[i],new[]{9,9,10,11}[i])==24+i),"Back corners");
+  Expect(high.Cells.All(c=>c.Part==1||c.Part==2||c.Column>=0&&(c.Image==ramps.ResourceId?c.Column<8&&c.Row<5:c.Image==sheet.ResourceId)),"Every piece has a picture");
+  // Somebody walking with steps like the ones of the game, from the ground to the top and back.
+  Func<double,double,double,double,int,Item> walk=(x,y,sx,sy,steps)=>{
+   var o=new Item{X=(int)(x*32),Y=(int)(y*32),Width=16,Height=10,Collidable=true};run=new List<Item>{o};PhysicsReset();
+   for(int i=0;i<steps;i++){BeforeMotion();o.X+=(int)(sx*4);o.Y+=(int)(sy*4);ResolveMotion(.016f);}run=null;return o;};
+  Func<Item,bool> above=o=>part((int)Math.Floor(o.X/32.0),(int)Math.Floor(o.Y/32.0))==HighGround.Top;
+  foreach(double low in new[]{14.25,14.5,14.75})Expect(above(walk(8.5,low,1,0,32))&&above(walk(21.5,low,-1,0,32)),"Walking to the side climbs a side ramp from "+low);
+  Expect(above(walk(14.5,20.6,0,-1,40))&&above(walk(14.5,8.4,0,1,40)),"Front and back ramps lead to the top");
+  Expect(above(walk(8.4,20.3,1,-1,40))&&above(walk(21.6,20.3,-1,-1,40))&&above(walk(8.4,8.4,1,1,40))&&above(walk(21.6,8.4,-1,1,40)),"Corner ramps lead to the top");
+  var down=walk(11.5,13.5,-1,0,32);Expect(down.X<9*32&&down.Y>14*32&&down.Y<15*32,"Walking off a side ramp goes down to the ground");
+  Expect(!above(walk(12.5,20.6,0,-1,40))&&!above(walk(8.5,15.7,1,0,32))&&!above(walk(16.5,8.4,0,1,40)),"The rest of the border still stops");
+  // Side by side they become one wide ramp.
+  click(15.5,19.6);click(9.5,14.6);
+  Expect(high.Get(14,18).Column==1&&high.Get(15,18).Column==3&&high.Get(14,18).Edges==AutoTile.W&&high.Get(15,18).Edges==AutoTile.E&&part(9,14)==3&&part(9,15)==4&&high.Get(9,14).Column==4&&high.Get(9,14).Edges==0,"Ramps side by side join");
+  Expect(above(walk(8.5,14.6,1,0,32))&&above(walk(8.5,15.5,1,0,32)),"A wide side ramp has no wall inside");
+  clear(9.5,14.6);Expect(part(9,13)==3&&part(9,14)==4&&part(9,15)==-1,"Removing one keeps its neighbour");clear(15.5,18.5);Expect(part(15,18)==2&&part(15,19)==-1&&high.Get(14,18).Column==0,"The cliff comes back");
+  var file=Path.Combine(dir,"ramps.ely");p.Save(file);var copy=Project.Load(file);var saved=copy.Scenes[0].Maps.Single(m=>m.High);
+  Expect(saved.Cells.Count==high.Cells.Count&&saved.Get(9,18).Part==11&&copy.Prefabs.Single(m=>m.Name=="Land").AutoTile.High.RampImage==ramps.ResourceId&&p.Assets.Contains(ramps),"Ramps persist");copy.Release();
+  foreach(var at in new[]{new PointF(9.5f,13.5f),new PointF(20.5f,13.5f),new PointF(14.5f,18.5f),new PointF(14.5f,9.5f),new PointF(9.5f,18.5f),new PointF(20.5f,18.5f),new PointF(9.5f,9.5f),new PointF(20.5f,9.5f)})clear(at.X,at.Y);
+  Expect(high.Cells.Count==hill&&high.Cells.All(c=>c.Part<=2),"Removing every ramp gives the hill back");
+  click(9.4,20.2);SetAutoLevel(1);clear(10.5,17.5);Expect(high.Cells.All(c=>c.Part<=2),"A corner without support goes away");
+ }
  void VerifyHighGround(string dir){
+  VerifyRampWays(dir);VerifyFences(dir);VerifyStoreys(dir);
   SetProject(Project.ClassicFixture(),null);applyAnswer=m=>2;
   var land=NewObject("",null,"Land");var sheet=HighFixture(p,16);CacheMedia();var item=land.Blueprint.Copy();AddObjectSprite(item,sheet);FitToContents(item);
   int found,kind;Point at;Expect(FindAutoTile(sheet.Image,out found,out at,out kind)&&found==16&&at==Point.Empty&&kind==1,"Ground block is found on a sheet with two storeys");
@@ -134,7 +237,7 @@ partial class Studio {
   var mixed=new AutoTile{Columns=9,Rows=6};DetectAutoTile(mixed,sheet.Image);Expect(mixed.Rules.Count==44&&MixedStoreys(mixed,sheet.Image)&&!MixedStoreys(tile,sheet.Image),"Two storeys marked as one ground are noticed");
   var plain=SheetFixture(p,16);Expect(FindHigh(plain.Image,new AutoTile{Columns=4,Rows=4})==null,"A flat sheet has no high ground");CacheMedia();
   Expect(SaveAutoTile(land,item,tile),"Object keeps both storeys");ArmObject(land);SetPaintTool(0);
-  Expect(autoLevel==0&&levelButtons.All(b=>b.Visible||!paintBar.Visible)&&paintBar.Height==76,"Paint bar offers the storeys");
+  Expect(autoLevel==0&&levelButtons.Take(3).All(b=>b.Visible||!paintBar.Visible)&&!levelButtons[3].Visible&&paintBar.Height==76,"Paint bar offers the storeys");
   // High ground first, then the ground: the drawing order must not depend on it.
   int steps=history.Count;SetAutoLevel(1);SetPaintTool(1);PointerStroke(MouseButtons.Left,new PointF(144,144),new PointF(208,176));
   var high=scene.Maps.Single(m=>m.High);Func<int,int,string> look=(x,y)=>{var c=high.Get(x,y);return c==null?"-":c.Column+","+c.Row;};

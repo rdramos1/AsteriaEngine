@@ -61,7 +61,7 @@ partial class Studio {
   editorZoom=EditorScale(desired/fit);LimitPan();Dimensions();ScheduleRows();view.Invalidate();
  }
  void SetupCamera(){
-  view.MouseWheel+=(s,e)=>BrushWheel(e.Location,e.Delta,ModifierKeys);
+  view.MouseWheel+=(s,e)=>Timed("wheel",()=>BrushWheel(e.Location,e.Delta,ModifierKeys));
   view.MouseEnter+=(s,e)=>{
    if(run==null&&ContainsFocus&&!inputs.Any(t=>t.Focused)&&!assetFilter.Focused&&!sceneSearch.Focused&&
     !scenes.DroppedDown&&!options.DroppedDown&&!sound.DroppedDown)

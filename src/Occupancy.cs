@@ -52,7 +52,7 @@ partial class Studio{
   }
   if(Painting&&tileTool.SelectedIndex==(int)TileTool.AreaBrush&&(mods&Keys.Control)==0){
    if(!stroking&&delta!=0){
-    mouseCell=Cell(at);
+    mouseCell=Cell(at);pointerCell=Within(at);
     tileRadius.Value=Math.Max(tileRadius.Minimum,Math.Min(tileRadius.Maximum,tileRadius.Value+Math.Sign(delta)*Math.Max(1,Math.Abs(delta/120))));
     view.Invalidate();
    }
@@ -60,7 +60,7 @@ partial class Studio{
   }
   if(!AreaMode||run!=null||(mods&Keys.Control)!=0){ZoomAt(at,delta/120f);return;}
   if(delta==0)return;
-  int value=Math.Max(8,Math.Min(512,activeBrush.Radius+Math.Sign(delta)*Math.Max(1,Math.Abs(delta/120))*4));
+  int value=Math.Max(8,Math.Min(RadiusLimit,activeBrush.Radius+Math.Sign(delta)*Math.Max(1,Math.Abs(delta/120))*Math.Max(4,(int)(3/Zoom))));
   radiusControl.Value=value;
   PlanArea(Point.Round(Viewport().World(at)));view.Invalidate();
  }

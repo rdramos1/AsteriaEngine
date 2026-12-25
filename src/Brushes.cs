@@ -159,8 +159,10 @@ partial class Studio {
   if(!testing)view.Capture=true;
   lastFree=Point.Round(Viewport().World(e.Location));PlaceFree(lastFree);return true;
  }
+ // What is under the brush was just painted, so there is nothing to announce.
+ void Painted(Point at){marks.Clear();areaCenter=at;previewValid=true;view.Invalidate();}
  void PlaceFree(Point pt){
-  if(AreaMode){if(NaturalMode){NatureSweep(pt,pt);PlanArea(pt);view.Invalidate();}else StampArea(pt);return;}
+  if(AreaMode){if(NaturalMode){NatureSweep(pt,pt);Painted(pt);}else StampArea(pt);return;}
   if(!InWorld(pt))return;
   if(freeErase){
    var o=scene.Items.LastOrDefault(i=>i.PaintedBy==activeBrush.Id&&i.Layer==activeBrush.Layer&&Hit(i,pt));
@@ -180,7 +182,7 @@ partial class Studio {
   Point point=Point.Round(Viewport().World(e.Location));
   if(RegionTool){if(regionActive)regionTo=point;view.Invalidate();return true;}
   if(!freeStroke){PlanArea(point);view.Invalidate();return true;}
-  if(NaturalMode&&AreaMode){NatureSweep(lastFree,point);lastFree=point;PlanArea(point);view.Invalidate();return true;}
+  if(NaturalMode&&AreaMode){NatureSweep(lastFree,point);lastFree=point;Painted(point);return true;}
   double spacing=activeBrush.Snap?Math.Max(3,activeBrush.CellSize/2):Math.Max(3,activeBrush.Spacing)*(AreaMode?1:100.0/Math.Max(1,activeBrush.Density));
   for(int i=0;i<256;i++){
    double x=point.X-lastFree.X,y=point.Y-lastFree.Y,d=Math.Sqrt(x*x+y*y);if(d<spacing)break;
@@ -190,9 +192,14 @@ partial class Studio {
   return true;
  }
  void FinishFree(){
-  FinishRegion();freeStroke=false;if(!strokeModified)return;strokeModified=false;
-  RefreshScene(scene.Items.Contains(pick)?pick:null);Track(Ui.T("Free brush"));FlushEdit();
+  FinishRegion();freeStroke=false;if(strokeModified)PaintDone(Ui.T("Free brush"));
  }
+ void PaintDone(string title){
+  strokeModified=false;if(NaturalMode&&activeBrush.RandomSeed&&!freeErase)RollSeed();
+  Timed("list",AfterPaint);changeName=title;settled=true;Track(title);FlushEdit();settled=false;ClearMarks();
+ }
+ // Painting never links objects, so only the list has to follow.
+ void AfterPaint(){Dimensions();busy=true;UpdateHierarchy();busy=false;SelectItem(pick!=null&&scene.Items.Contains(pick)?pick:null);}
  void CheckBrushes(string dir){
   SetProject(Project.ClassicFixture(),null);
   ShowBrushes(true);resources.SelectedItem=p.Assets[1];NewBrush(false);

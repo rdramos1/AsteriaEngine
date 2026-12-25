@@ -80,6 +80,10 @@ Library Objects use the existing prefab format. Each drop receives an independen
 
 Call Spawn("Spark", Self.X, Self.Y) to request an instance of a project prefab. Give prefabs unique names. Creation is queued. Do not assume Find can see it during the same callback. Destroy(item) schedules removal. The external SDK uses simple prefab names and returns null for a missing template. The editor supports folder-qualified paths and reports missing or ambiguous names.
 
+## Tiles under a point
+
+TileAt(x, y) returns a copy of the top tile at a world point, or null when nothing is painted there. SolidAt(x, y) is true when any map has a solid tile there. TileName(x, y) is the name of the object that painted the top tile. All three read the painted maps, so they also answer outside the loaded part of an infinite world. They only look at tiles, not at objects.
+
 ## HUD and diagnostics
 
 Hud.Caption, ScoreLabel, GoalLabel, WinText, ShowScore and ShowGoals configure the editor player. Hud.Notify("Ready", 2) posts a timed notice. Disable Hud.AutomaticVictory to decide when to call EndGame("Complete"). Log("Ready") writes a diagnostic. PauseEditor("Inspect") requests a pause in the editor. External games draw their own HUD with Game2D.Overlay and forward pause messages to Logger.

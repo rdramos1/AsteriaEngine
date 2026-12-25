@@ -73,7 +73,7 @@ partial class Studio {
   try{
    var original=new EditState(p,-1,"");
    var copy=new EditState(doc,-1,"");
-   if(!original.Xml.SequenceEqual(copy.Xml)||original.Media.Length!=copy.Media.Length||
+   if(!original.SameContent(copy)||original.Media.Length!=copy.Media.Length||
     original.Media.Where((m,i)=>!m.SequenceEqual(copy.Media[i])).Any())
     throw new InvalidDataException("Restore mismatch "+seed+" / "+step+" • "+file);
   }finally{doc.Release();}

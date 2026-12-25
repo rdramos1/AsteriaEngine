@@ -14,7 +14,7 @@ namespace Asteria {
   readonly PhysicsWorld world=new PhysicsWorld();
   readonly List<Item> items=new List<Item>(), pending=new List<Item>();
   readonly HashSet<Item> removed=new HashSet<Item>(), goals=new HashSet<Item>();
-  readonly List<Behaviour> scripts=new List<Behaviour>();
+  readonly ScriptSet scripts=new ScriptSet();
   readonly Dictionary<string,List<Func<Behaviour>>> factories=new Dictionary<string,List<Func<Behaviour>>>(StringComparer.Ordinal);
   readonly Queue<SceneEvent> messages=new Queue<SceneEvent>();
   readonly HashSet<Keys> keys=new HashSet<Keys>();
@@ -66,7 +66,7 @@ namespace Asteria {
    foreach(var factory in group){
     var b=factory();
     if(b==null||b.Self!=null)throw new InvalidOperationException("The factory must create a new instance.");
-    b.entities=()=>items;b.GraphicsOptions=renderer.Options;b.Canvas=Canvas;b.Self=obj;b.Input=Input;b.Camera=Camera;b.Hud=Hud;b.Player=items.FirstOrDefault(o=>o.IsPlayer);
+    b.entities=()=>items;b.land=chunks==null?current:chunks.source;b.library=project;b.GraphicsOptions=renderer.Options;b.Canvas=Canvas;b.Self=obj;b.Input=Input;b.Camera=Camera;b.Hud=Hud;b.Player=items.FirstOrDefault(o=>o.IsPlayer);
     b.InfiniteWorld=current.InfiniteWorld;b.SceneWidth=current.Width;b.SceneHeight=current.Height;b.SceneName=current.Name;
     b.Key=Input.Key;b.Find=Find;b.Request=LoadScene;b.create=Spawn;b.remove=o=>removed.Add(o);
     b.DestroySelf=()=>removed.Add(obj);b.Score=()=>Score;b.AddScore=n=>Score+=n;
@@ -114,17 +114,17 @@ namespace Asteria {
     if(current==null)Start();else if(next!=null)Enter(next);
     if(Result!=null)return;
     Input.Capture(keys,seconds);Hud.Tick(seconds);if(chunks!=null)chunks.Update(Camera,world);world.BeforeMotion();
-    foreach(var b in scripts)if(b.Self.ActiveInHierarchy&&!removed.Contains(b.Self))b.Update(seconds);
+    foreach(var b in scripts.Updates)if(b.Self.ActiveInHierarchy&&!removed.Contains(b.Self))b.Update(seconds);
     foreach(var o in items)if(o.KeyboardControl&&o.ActiveInHierarchy&&!removed.Contains(o)){
      o.X+=4*Input.Axis("Left","Right");o.Y+=4*Input.Axis("Up","Down");
     }
     world.ResolveMotion(seconds);
-    foreach(var o in items)if(o.AdvanceAnimation(seconds))
-     foreach(var b in scripts)if(b.Self==o&&!removed.Contains(o))b.OnAnimationEnd(o.Playing.Name);
+    foreach(var o in Item.AdvanceAll(items,seconds))
+     foreach(var b in scripts.Ends)if(b.Self==o&&o.Playing!=null&&!removed.Contains(o))b.OnAnimationEnd(o.Playing.Name);
     int count=0;
     while(messages.Count>0){
      if(++count>1024)throw new InvalidOperationException("Event loop in "+SceneName);
-     var e=messages.Dequeue();foreach(var b in scripts)if(!removed.Contains(b.Self))b.OnEvent(e);
+     var e=messages.Dequeue();foreach(var b in scripts.Events)if(!removed.Contains(b.Self))b.OnEvent(e);
     }
     Changes();Camera.Tick(seconds);if(chunks!=null)chunks.Update(Camera,world);
     if(complete>0&&goals.Count==0&&Hud.AutomaticVictory&&next==null&&Result==null)Result=Hud.WinText;

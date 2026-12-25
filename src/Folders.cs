@@ -11,7 +11,8 @@ partial class Studio {
  void InitFolders(){
   folderTimer.Tick+=(s,e)=>{
    if(folder==null||gitBusy||moving!=null||run!=null||busy||drag||origin!=null||rotating||!Enabled||Application.OpenForms.Count>1||inputs.Any(i=>i.Focused))return;
-   try{SyncFolder(false);RefreshExternal();}catch(Exception ex){if(!conflictShown)Message(Ui.T("External reload failed")+" • "+ex.GetBaseException().Message);conflictShown=true;}
+   var watched=folder;if(folder.UsesLibraryPaths&&!folder.Glance())return;
+   try{SyncFolder(false);RefreshExternal();watched.Settled();}catch(Exception ex){if(!conflictShown)Message(Ui.T("External reload failed")+" • "+ex.GetBaseException().Message);conflictShown=true;}
   };
   if(!testing&&bundle==null)folderTimer.Start();
   FormClosed+=(s,e)=>folderTimer.Dispose();

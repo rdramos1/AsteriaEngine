@@ -99,7 +99,8 @@ partial class Studio {
    g.DrawEllipse(edge,center.X-r,center.Y-r,2*r,2*r);}
    int faint=0;
    if(NaturalMode&&AreaMode){
-    using(var dot=new SolidBrush(Color.FromArgb(200,color)))foreach(var m in marks){if(freeStroke&&freeErase)break;if(faint++<160)DrawGhost(g,m.Variant,m.Position);else{var q=viewport.Screen(m.Position);g.FillEllipse(dot,q.X-2,q.Y-2,4,4);}}
+    var dots=new List<Rectangle>();foreach(var m in marks){if(freeStroke&&freeErase)break;if(faint++<160)DrawGhost(g,m.Variant,m.Position);else{var q=viewport.Screen(m.Position);dots.Add(new Rectangle((int)q.X-1,(int)q.Y-1,3,3));}}
+    if(dots.Count>0){g.SmoothingMode=SmoothingMode.None;using(var dot=new SolidBrush(Color.FromArgb(200,color)))g.FillRectangles(dot,dots.ToArray());g.SmoothingMode=SmoothingMode.AntiAlias;}
    }else foreach(var m in marks){
     var pt=viewport.Screen(m.Position);
     if(m.Valid&&!(freeStroke&&freeErase))DrawGhost(g,m.Variant,m.Position);

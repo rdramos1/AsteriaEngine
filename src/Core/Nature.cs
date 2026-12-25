@@ -29,6 +29,10 @@ public sealed partial class SceneBrush {
  [Browsable(false),DefaultValue(false)] public bool Natural{get;set;}
  int fill=100;
  [Browsable(false),DefaultValue(100)] public int Fill{get{return fill;}set{fill=Math.Max(10,Math.Min(400,value));}}
+ // Changes where everything grows. Zero is the first pattern.
+ [Browsable(false),DefaultValue(0)] public int Seed{get;set;}
+ // A new seed for every stroke.
+ [Browsable(false),DefaultValue(false)] public bool RandomSeed{get;set;}
  // The autotile object it grows on. Empty grows anywhere.
  [Browsable(false),DefaultValue("")] public string GroundId="";
  [Browsable(false)] public List<BrushPart> Parts=new List<BrushPart>();
@@ -62,7 +66,7 @@ public partial class Project {
 
 // The pattern. Every part has a loose grid of possible places; noise decides which ones are used.
 internal static class NatureField {
- internal struct Spot{internal Point At;internal double Luck,Core;internal uint Rank;}
+ internal struct Spot{internal bool Used;internal Point At;internal double X,Y,Luck,Core;internal uint Rank;}
  static uint Mix(int a,int b,int c){
   unchecked{uint h=(uint)a*0x9E3779B1u^(uint)b*0x85EBCA77u^(uint)c*0xC2B2AE3Du;h^=h>>15;h*=0x2C1B3C6Du;h^=h>>12;h*=0x297A2D39u;h^=h>>15;return h;}
  }
@@ -77,7 +81,8 @@ internal static class NatureField {
  internal static int Seed(string id){unchecked{int h=17;foreach(char c in id??"")h=h*31+c;return h;}}
  internal static double Pitch(BrushPart part,int fill){return Math.Max(8,part.Gap/Math.Sqrt(Math.Max(1,part.Amount*fill)/10000.0));}
  // 0 in a clearing, about .5 at the edge and 1 deep in the woods.
- internal static double Woods(double x,double y){return Step(.34,.68,Noise(x/448,y/448,4021));}
+ internal static double Woods(double x,double y,int salt=0){return Step(.34,.68,Noise(x/448,y/448,4021^salt));}
+ internal static int Salt(int seed){return seed==0?0:(int)(Mix(seed,7,11)&0x3FFFFFFF)|1;}
  internal static double Chance(BrushHabit habit,int seed,double x,double y,double woods){
   if(habit==BrushHabit.Woods)return .015+.95*Step(.42,.8,woods);
   if(habit==BrushHabit.Clusters)return .97*Step(.66,.72,Noise(x/176,y/176,seed^991));
@@ -85,17 +90,21 @@ internal static class NatureField {
   if(habit==BrushHabit.Edge)return .03+.95*Step(.3,.52,Noise(x/192,y/192,seed^7177))*Step(.05,.4,woods)*(1-.65*Step(.6,.95,woods));
   return .05+.9*own;
  }
- internal static IEnumerable<Spot> Around(BrushPart part,string id,int fill,Rectangle box){
+ internal static IEnumerable<Spot> Around(BrushPart part,string id,int fill,Rectangle box,int salt=0,Dictionary<long,Spot> known=null){
   if(part.Amount<=0)yield break;
   // Soft things may touch, so they get a looser grid.
-  double s=Pitch(part,fill),loose=part.Keep<12?.95:.5;int seed=Seed(id);
+  double s=Pitch(part,fill),loose=part.Keep<12?.95:.5;int seed=Seed(id)^salt;
   int y0=(int)Math.Floor(box.Top/s)-1,y1=(int)Math.Floor(box.Bottom/s)+1;
   int x0=(int)Math.Floor(box.Left/s)-1,x1=(int)Math.Floor(box.Right/s)+1;
   for(int y=y0;y<=y1;y++)for(int x=x0;x<=x1;x++){
+   // The brush asks about the same places again and again.
+   Spot ready;long key=((long)x<<32)|(uint)y;
+   if(known!=null&&known.TryGetValue(key,out ready)){if(ready.Used&&ready.X>=box.Left&&ready.X<=box.Right&&ready.Y>=box.Top&&ready.Y<=box.Bottom)yield return ready;continue;}
    double px=(x+.5+((y&1)==0?0:.5)+(Unit(x,y,seed)-.5)*loose)*s,py=(y+.5+(Unit(x,y,seed+1)-.5)*loose)*s;
-   if(px<box.Left||px>box.Right||py<box.Top||py>box.Bottom)continue;
-   double woods=Woods(px,py);if(Unit(x,y,seed+2)>=Chance(part.Habit,seed,px,py,woods))continue;
-   yield return new Spot{At=new Point((int)Math.Round(px),(int)Math.Round(py)),Luck=Unit(x,y,seed+3),Core=woods,Rank=Mix(x,y,seed+4)};
+   bool here=px>=box.Left&&px<=box.Right&&py>=box.Top&&py<=box.Bottom;if(!here&&known==null)continue;
+   double woods=Woods(px,py,salt);if(Unit(x,y,seed+2)>=Chance(part.Habit,seed,px,py,woods)){if(known!=null)known[key]=new Spot();continue;}
+   var spot=new Spot{Used=true,X=px,Y=py,At=new Point((int)Math.Round(px),(int)Math.Round(py)),Luck=Unit(x,y,seed+3),Core=woods,Rank=Mix(x,y,seed+4)};
+   if(known!=null)known[key]=spot;if(here)yield return spot;
   }
  }
  // Grown trees stay inside and young ones outside.

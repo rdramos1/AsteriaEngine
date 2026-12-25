@@ -85,7 +85,7 @@ public partial class Project {
   var have=new HashSet<string>(Assets.Select(a=>a.ResourceId));
   Action<string> need=id=>{if(!String.IsNullOrEmpty(id)&&have.Add(id))Assets.Add(new Asset{ResourceId=id,Name="missing-"+Math.Abs(id.GetHashCode()%1000000)+".png",Missing=true,Data=StandIn(false)});};
   foreach(var o in AllObjects()){foreach(var c in o.Clips)foreach(var f in c.Frames)need(f.AssetId);foreach(var s in o.Sprites)need(s.Frame.AssetId);}
-  foreach(var m in Prefabs)if(m.AutoTile!=null)need(m.AutoTile.ImageId);
+  foreach(var m in Prefabs)if(m.AutoTile!=null){need(m.AutoTile.ImageId);foreach(var h in m.AutoTile.Storeys()){need(h.RampImage);need(h.Image);}}
   foreach(var b in SceneBrushes)foreach(var v in b.Variants)need(v.ImageId);
   foreach(var t in Palette)need(t.Brush.Image);
   foreach(var s in Scenes){

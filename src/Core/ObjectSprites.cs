@@ -26,6 +26,7 @@ public partial class Item {
  [Browsable(false)] public List<ObjectSprite> Sprites=new List<ObjectSprite>();
  [Browsable(false)] public string ObjectSpriteId="";
  [DefaultValue(false),Browsable(false)] public bool SpriteSelectionOverride;
+ internal Item Slim(List<SpriteClip> clips,List<ObjectSprite> sprites){var o=(Item)MemberwiseClone();o.Clips=clips;o.Sprites=sprites;return o;}
  public bool ShouldSerializeSprites(){return Sprites.Count>0;}
  public bool ShouldSerializeObjectSpriteId(){return !String.IsNullOrEmpty(ObjectSpriteId);}
  [XmlIgnore,Browsable(false)] public ObjectSprite SelectedSprite{

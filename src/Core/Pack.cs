@@ -42,7 +42,7 @@ public partial class Project {
    if(!String.IsNullOrEmpty(o.PrefabId))model(Prefabs.Find(m=>m.Id==o.PrefabId));
   };
   model=m=>{
-   if(m==null||!models.Add(m))return;item(m.Blueprint);if(m.AutoTile!=null){art(m.AutoTile.ImageId);model(Prefabs.Find(x=>x.Id==m.AutoTile.UnderId));}
+   if(m==null||!models.Add(m))return;item(m.Blueprint);if(m.AutoTile!=null){art(m.AutoTile.ImageId);foreach(var h in m.AutoTile.Storeys()){if(h.RampImage!="")art(h.RampImage);if(h.Image!="")art(h.Image);}model(Prefabs.Find(x=>x.Id==m.AutoTile.UnderId));}
    var b=ObjectBrush(m);if(b==null||!brushes.Add(b))return;
    foreach(var v in b.Variants){art(v.ImageId);model(Prefabs.Find(x=>x.Id==v.PrefabId));code(Sources.Find(x=>x.Id==v.ScriptId));}
   };

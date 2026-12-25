@@ -142,7 +142,7 @@ partial class Studio {
    case "animation":return part.Id;
    case "animator":return name+"  ("+o.Animator.States.Count+")";
    case "collider":return o.IsTrigger?name+"  ("+BF("trigger","gatilho")+")":name;
-   case "autotile":return name+"  ("+part.Model.AutoTile.Rules.Count+" tiles"+(part.Model.AutoTile.High==null?"":BF(" + high"," + alto"))+")";
+   case "autotile":return name+"  ("+part.Model.AutoTile.Rules.Count+" tiles"+(part.Model.AutoTile.High==null?"":BF(" + high"," + alto"))+(part.Model.AutoTile.Low==null?"":BF(" + low"," + baixo"))+")";
    case "script":
     var source=Lookup(part.Id);var link=o.Components.Find(c=>c.Id==part.Id);
     return (source==null?Ui.T("Missing"):source.Name)+(link!=null&&link.Disabled?"  ("+BF("off","desligado")+")":"");
@@ -209,10 +209,13 @@ partial class Studio {
  void CountObjects(){
   if(!countsStale)return;
   countsStale=false;objectCounts.Clear();
-  Action<string> add=id=>{int n;objectCounts.TryGetValue(id,out n);objectCounts[id]=n+1;};
+  Action<string,int> close=(id,many)=>{if(id==null)return;int n;objectCounts.TryGetValue(id,out n);objectCounts[id]=n+many;};
   foreach(var level in p.Scenes){
+   // Neighbours are usually the same object.
+   string last=null;int run=0;Action<string> add=id=>{if(id==last){run++;return;}close(last,run);last=id;run=1;};
    foreach(var item in level.Items)if(!String.IsNullOrEmpty(item.PrefabId))add(item.PrefabId);
-   foreach(var map in level.Maps)foreach(var cell in map.Cells)if(AutoTile.IsAuto(cell)&&cell.Part!=HighGround.Cliff)add(cell.Template);
+   foreach(var map in level.Maps)foreach(var cell in map.Cells)if(AutoTile.IsAuto(cell)&&cell.Part!=HighGround.Cliff&&cell.Part!=AutoTile.Between)add(cell.Template);
+   close(last,run);
   }
  }
  int LinkedCount(Prefab m){int n;CountObjects();return m!=null&&objectCounts.TryGetValue(m.Id,out n)?n:0;}
@@ -544,10 +547,10 @@ partial class Studio {
      var gone=new HashSet<Item>(level.Items.Where(i=>i.PrefabId==model.Id));
      foreach(var child in level.Items)if(child.Parent!=null&&gone.Contains(child.Parent)&&!gone.Contains(child))child.SetParent(null);
      level.Items.RemoveAll(gone.Contains);
-     foreach(var map in level.Maps)foreach(var cell in map.Cells.Where(c=>AutoTile.Owns(c,model.Id)).ToArray())map.Set(cell.X,cell.Y,null);
+     foreach(var map in level.Maps)foreach(var cell in map.Cells.Where(c=>AutoTile.Uses(c,model.Id)).ToArray())map.Set(cell.X,cell.Y,null);
     }else{
      foreach(var item in level.Items)if(item.PrefabId==model.Id)item.PrefabId="";
-     foreach(var map in level.Maps)foreach(var cell in map.Cells)if(AutoTile.Owns(cell,model.Id))cell.Template=null;
+     foreach(var map in level.Maps)foreach(var cell in map.Cells)if(AutoTile.Uses(cell,model.Id)){cell.Template=null;if(cell.Part==AutoTile.Between)cell.Part=0;}
     }
    }
    p.DeleteEntry(model);RefreshTree("");RefreshScene(pick!=null&&scene.Items.Contains(pick)?pick:null);Changed();

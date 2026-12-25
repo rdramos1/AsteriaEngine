@@ -75,6 +75,45 @@ internal sealed class ViewIndex {
  Entry[] entries=new Entry[0];
  Item[] prior;
  int stamp;
+ // Buckets keep a number that belongs to the object, not its place in the list.
+ // Creating or removing a few objects then touches only those few.
+ readonly Dictionary<Item,int> numbers=new Dictionary<Item,int>();
+ readonly Stack<int> spare=new Stack<int>();
+ Item[] owners=new Item[0];
+ bool[] known=new bool[0];
+ int[] rounds=new int[0],places=new int[0],order=new int[0];
+ int round,used;
+ int Take(Item owner){
+  int slot;
+  if(spare.Count!=0)slot=spare.Pop();
+  else{
+   slot=used++;
+   if(slot==entries.Length){
+    int size=Math.Max(256,slot*2);
+    Array.Resize(ref entries,size);Array.Resize(ref seen,size);Array.Resize(ref owners,size);Array.Resize(ref known,size);Array.Resize(ref rounds,size);Array.Resize(ref places,size);
+   }
+  }
+  known[slot]=false;owners[slot]=owner;return slot;
+ }
+ void Follow(Item[] objects){
+  prior=objects;round++;order=new int[objects.Length];int missing=0;
+  if(numbers.Count!=0)foreach(var o in objects)if(!numbers.ContainsKey(o))missing++;
+  if(missing*2>objects.Length||objects.Length*2<used){
+   cells.Clear();global.Clear();numbers.Clear();spare.Clear();used=0;Array.Clear(owners,0,owners.Length);
+  }
+  for(int i=0;i<objects.Length;i++){
+   int slot;
+   if(!numbers.TryGetValue(objects[i],out slot))numbers.Add(objects[i],slot=Take(objects[i]));
+   else if(rounds[slot]==round)slot=Take(null); // The same object twice in the list.
+   rounds[slot]=round;places[slot]=i;order[i]=slot;
+  }
+  for(int slot=0;slot<used;slot++){
+   if(rounds[slot]==round||rounds[slot]==0)continue;
+   if(known[slot])Change(slot,entries[slot],false);
+   if(owners[slot]!=null)numbers.Remove(owners[slot]);
+   owners[slot]=null;known[slot]=false;rounds[slot]=0;spare.Push(slot);
+  }
+ }
  static long Key(int x,int y){return ((long)x<<32)|(uint)y;}
  static int Bin(double coordinate){return (int)Math.Floor(coordinate/Cell);}
  void Change(int index,Entry b,bool add){
@@ -85,21 +124,20 @@ internal sealed class ViewIndex {
    if(add)bucket.Add(index);else{bucket.Remove(index);if(bucket.Count==0)cells.Remove(key);}
   }
  }
- void Include(int i){if(seen[i]!=stamp){seen[i]=stamp;found.Add(i);}}
+ void Include(int i){if(seen[i]!=stamp){seen[i]=stamp;found.Add(places[i]);}}
  internal List<int> Query(Item[] objects,RectangleF clip,Scene scene){
-  bool rebuild=prior!=objects;
-  if(rebuild){cells.Clear();global.Clear();prior=objects;entries=new Entry[objects.Length];seen=new int[objects.Length];}
+  if(prior!=objects)Follow(objects);
   int last=0;bool parallax=false;
   for(int i=0;i<objects.Length;i++){
    var o=objects[i];
    if(i==0||o.Layer!=last){last=o.Layer;var layer=scene.Layer(last);parallax=layer!=null&&(layer.ParallaxX!=100||layer.ParallaxY!=100);}
-   int x=o.X,y=o.Y;var priorEntry=entries[i];
-   if(!rebuild&&priorEntry.x==x&&priorEntry.y==y&&priorEntry.width==o.Width&&priorEntry.height==o.Height&&priorEntry.parallax==parallax)continue;
+   int x=o.X,y=o.Y,slot=order[i];bool old=known[slot];var priorEntry=entries[slot];
+   if(old&&priorEntry.x==x&&priorEntry.y==y&&priorEntry.width==o.Width&&priorEntry.height==o.Height&&priorEntry.parallax==parallax)continue;
    double radius=(o.Width+o.Height)*.5;
    var b=new Entry{x=x,y=y,width=o.Width,height=o.Height,parallax=parallax,x0=Bin(x-radius),x1=Bin(x+radius),y0=Bin(y-radius),y1=Bin(y+radius),large=parallax||radius>512};
-   if(!rebuild&&entries[i].Same(b)){entries[i]=b;continue;}
-   if(!rebuild)Change(i,entries[i],false);
-   entries[i]=b;Change(i,b,true);
+   if(old&&priorEntry.Same(b)){entries[slot]=b;continue;}
+   if(old)Change(slot,priorEntry,false);
+   entries[slot]=b;known[slot]=true;Change(slot,b,true);
   }
   found.Clear();stamp++;
   foreach(int i in global)Include(i);

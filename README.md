@@ -1,6 +1,8 @@
 # Astéria Engine
 
-**[Baixar a Astéria 0.2.2 para Windows / Download for Windows](https://github.com/rdramos1/AsteriaEngine/raw/main/Download/Instalar-Asteria.exe)**
+**[Baixar a Astéria 0.2.3-dev para Windows / Download for Windows](https://github.com/rdramos1/AsteriaEngine/raw/dev/Download/Instalar-Asteria.exe)**
+
+This is the development version. The stable one is 0.2.2, on the [main branch](https://github.com/rdramos1/AsteriaEngine/tree/main).
 
 Build Windows 2D games with C#, WinForms, GDI+ and optional OpenGL. See [VERSION](VERSION) for the current preview and [CHANGELOG](CHANGELOG.md) for changes. Keep **AsteriaEngine.exe** and **Asteria.Runtime.dll** together. Exported editor games embed the runtime.
 

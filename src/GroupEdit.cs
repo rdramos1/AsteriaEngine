@@ -5,6 +5,7 @@ using System.Windows.Forms;
 using System.Collections.Generic;
 partial class Studio{
  readonly List<Item> groupItems=new List<Item>();
+ readonly HashSet<Item> groupSet=new HashSet<Item>();
  Item[] copiedItems;
  string[] copiedArt,copiedAudio;
  Dictionary<Item,Point> groupOrigins;
@@ -15,13 +16,13 @@ partial class Studio{
    if(o!=null&&!set.Remove(o))set.Add(o);
    SetGroup(set);return true;
   }
-  if(groupItems.Count<2||!groupItems.Contains(o))return false;
+  if(groupItems.Count<2||o==null||!groupSet.Contains(o))return false;
   groupStart=q;groupOrigins=Roots().ToDictionary(i=>i,i=>new Point(i.X,i.Y));
   BeginBatch(Ui.T("Move selection"));if(!testing)view.Capture=true;return true;
  }
  void SetGroup(IEnumerable<Item> items){
   var members=new HashSet<Item>(scene.Items);var set=items.Where(members.Contains).Distinct().ToArray();
-  SelectItem(set.LastOrDefault());groupItems.Clear();groupItems.AddRange(set);
+  SelectItem(set.LastOrDefault());groupItems.Clear();groupItems.AddRange(set);groupSet.Clear();groupSet.UnionWith(set);
   RememberSelection();objects.Invalidate();view.Invalidate();
   if(set.Length>1)Message(set.Length+Ui.T(" selected • Edit for alignment"));
  }
@@ -32,15 +33,38 @@ partial class Studio{
   foreach(var pair in groupOrigins)pair.Key.SetWorld(pair.Value.X+dx,pair.Value.Y+dy);
   Sync();Changed();
  }
- void FinishGroup(){if(groupOrigins!=null){groupOrigins=null;EndBatch();}}
+ void FinishGroup(){if(groupOrigins!=null){groupOrigins=null;settled=true;EndBatch();settled=false;}}
  void DrawGroup(Graphics g){
   if(groupItems.Count<2)return;
+  if(groupItems.Count>48){Outlines(g,groupItems,mint);return;}
   var clip=Viewport().Clip;
   using(var pen=new Pen(mint,2/Zoom))foreach(var o in groupItems){
    int r=o.Width+o.Height;if(o.X+r<clip.Left||o.X-r>clip.Right||o.Y+r<clip.Top||o.Y-r>clip.Bottom)continue;
    var state=g.Save();g.TranslateTransform(o.X,o.Y);g.RotateTransform(o.Rotation);
    g.DrawRectangle(pen,-o.Width*.5f,-o.Height*.5f,o.Width,o.Height);g.Restore(state);
   }
+ }
+ // Many outlines at the same time are written straight into one picture. GDI+ would draw them one by one.
+ Bitmap outlineImage;int[] outlinePixels;
+ void Outlines(Graphics g,IEnumerable<Item> items,Color color){
+  int w=Math.Max(1,view.Width),h=Math.Max(1,view.Height);
+  if(outlineImage==null||outlineImage.Width!=w||outlineImage.Height!=h){if(outlineImage!=null)outlineImage.Dispose();outlineImage=new Bitmap(w,h,System.Drawing.Imaging.PixelFormat.Format32bppPArgb);outlinePixels=new int[w*h];}
+  else Array.Clear(outlinePixels,0,outlinePixels.Length);
+  var v=Viewport();int c=color.ToArgb();var to=outlinePixels;int thick=v.K<.5f?1:2;
+  foreach(var o in items){
+   RectangleF b;if(o.Rotation==0)b=new RectangleF(o.X-o.Width*.5f,o.Y-o.Height*.5f,o.Width,o.Height);else b=ItemBounds(o);
+   double left=(b.X-(double)v.Cx)*v.K+v.HalfX,top=(b.Y-(double)v.Cy)*v.K+v.HalfY;if(left>=w||top>=h||left+b.Width*v.K<0||top+b.Height*v.K<0)continue;
+   int x0=(int)Math.Floor(left),y0=(int)Math.Floor(top),x1=Math.Max(x0,(int)Math.Floor(left+b.Width*v.K)),y1=Math.Max(y0,(int)Math.Floor(top+b.Height*v.K)),xa=Math.Max(0,x0),xb=Math.Min(w-1,x1),ya=Math.Max(0,y0),yb=Math.Min(h-1,y1);
+   for(int t=0;t<thick;t++){
+    if(y0+t>=0&&y0+t<h)for(int x=xa,i=(y0+t)*w+xa;x<=xb;x++)to[i++]=c;
+    if(y1-t>=0&&y1-t<h)for(int x=xa,i=(y1-t)*w+xa;x<=xb;x++)to[i++]=c;
+    if(x0+t>=0&&x0+t<w)for(int y=ya,i=ya*w+x0+t;y<=yb;y++,i+=w)to[i]=c;
+    if(x1-t>=0&&x1-t<w)for(int y=ya,i=ya*w+x1-t;y<=yb;y++,i+=w)to[i]=c;
+   }
+  }
+  var data=outlineImage.LockBits(new Rectangle(0,0,w,h),System.Drawing.Imaging.ImageLockMode.WriteOnly,System.Drawing.Imaging.PixelFormat.Format32bppPArgb);
+  try{System.Runtime.InteropServices.Marshal.Copy(to,0,data.Scan0,to.Length);}finally{outlineImage.UnlockBits(data);}
+  var state=g.Save();g.ResetTransform();g.DrawImageUnscaled(outlineImage,0,0);g.Restore(state);
  }
  int itemsToken;
  void DuplicateGroup(){

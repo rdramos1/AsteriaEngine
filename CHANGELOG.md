@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.2.3-dev
+
+Big maps are fast to edit. An undo step keeps only what changed instead of a copy of the whole project. Zoomed out, the editor mixes the pixels itself on every core instead of drawing one by one, so a whole map stays smooth. Closer, it keeps the drawn map in blocks. Both draw again only where something changed. The Hierarchy list, large selections, brush strokes, the brush size and undo no longer slow down with the number of objects. Files on disk are watched in the background. The recovery copy runs with low priority and less often in big projects. Equal animations and contents of painted objects are stored once in Settings/Shared, so a map with thousands of trees has a few hundred files instead of thousands, and opens and saves much faster. Projects that use shared files need 0.2.3 or later to open. Waits longer than 0.12 s are noted in a local file, slow.txt.
+
+Natural brushes have a Seed, with an option to draw a new one after every stroke, and Whole map, which paints, repaints or erases the whole map in one undo step. The brush radius goes up to 1536.
+
+Scripts can read the painted tiles with TileAt, TileName and SolidAt, also outside the loaded part of an infinite world.
+
+Games with thousands of objects run faster. A script that only works in Start costs nothing during the game, moving objects are compared only with what is near them, and creating or removing objects no longer rebuilds the whole index of the picture. Scripts are compiled at the same time when the game starts.
+
+High ground can have ramps in eight directions: both sides, front, back and the four corners. The direction comes from where you click, ramps side by side join into a wide one, and who walks sideways on a side ramp goes up with it. It needs a second image with 8 x 5 cells, linked to the autotile.
+
+Terrains can also have a low step, painted with Low in the paint bar, that anybody walks over. Storey chooses the height: paint 2 on top of 1, mixing tall and low ground in any order. The eraser and the sampler follow the storey that is seen. Natural brushes also grow on top of high ground that is on the same layer as the ground.
+
+Autotiles for fences and walls connect in eight directions. A slanted piece also covers a corner of the two empty cells beside it, and those get their own cell, which never blocks and follows the posts. A slanted line drawn by hand stays one cell wide, while square corners stay square. The sheet has 8 x 8 cells and is filled in by itself.
+
 ## 0.2.2
 
 Natural brushes. A brush can mix the contents of several objects and grows them in woods, edges and clearings instead of an even spread. Grown trees stay inside, young ones outside, rocks come in small groups. Trunks, bushes and rocks keep one 32 px cell each. It grows only on the chosen ground, never on water, paths, ramps or the edge of a cliff. Painting again adds nothing, more density fills the gaps, and the speed of the mouse does not change the result. The paint bar has Density % and Contents, which turns each kind on or off. Any object brush with more than one content also has Contents.

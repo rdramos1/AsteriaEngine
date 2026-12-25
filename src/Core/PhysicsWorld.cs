@@ -9,7 +9,7 @@ using System.Windows.Forms;
 internal sealed class PhysicsWorld {
  internal Scene current;
  internal List<Item> run;
- internal List<Asteria.Behaviour> live;
+ internal ScriptSet live;
  internal HashSet<Item> removed;
  int W{get{return current.Width;}}
  int H{get{return current.Height;}}
@@ -29,7 +29,7 @@ internal sealed class PhysicsWorld {
  }
  internal void PhysicsBind(){
   callbacks.Clear();
-  foreach(var script in live){
+  foreach(var script in live.Contacts){
    List<Asteria.Behaviour> group;
    if(!callbacks.TryGetValue(script.Self,out group)){group=new List<Asteria.Behaviour>();callbacks.Add(script.Self,group);}
    group.Add(script);
@@ -54,13 +54,16 @@ internal sealed class PhysicsWorld {
   if(double.IsNaN(v)||double.IsInfinity(v))throw new ArithmeticException("Invalid speed or offset.");
   return Math.Min(100000,Math.Max(-100000,v));
  }
+ readonly List<SimBody> driven=new List<SimBody>(),restless=new List<SimBody>();
  void AdvanceVelocity(float dt){
   fixedTime+=Math.Min(.1,Math.Max(0,dt));
+  var steps=live.Steps;
   while(fixedTime+1e-10>=fixedDelta){
-   foreach(var b in live)if(b.Self.ActiveInHierarchy&&physics.ContainsKey(b.Self)&&!removed.Contains(b.Self))b.FixedUpdate((float)fixedDelta);
-   foreach(var a in actors){
+   foreach(var b in steps)if(b.Self.ActiveInHierarchy&&physics.ContainsKey(b.Self)&&!removed.Contains(b.Self))b.FixedUpdate((float)fixedDelta);
+   // Only a script can change how a body moves, so without FixedUpdate one search serves every step.
+   if(steps.Count!=0){driven.Clear();foreach(var a in actors)if(a.Item.Body.Mode!=Asteria.BodyMode.Manual)driven.Add(a);}
+   foreach(var a in driven){
     var body=a.Item.Body;
-    if(body.Mode==Asteria.BodyMode.Manual)continue;
     double vx=body.VelocityX,vy=body.VelocityY;
     if(body.Mode==Asteria.BodyMode.Dynamic){
      vx+=(current.GravityX*body.GravityScale*.01+body.ForceX*100/Math.Max(1,body.Mass))*fixedDelta;
@@ -183,13 +186,36 @@ internal sealed class PhysicsWorld {
    if(body.ClampCollider)RegisterHit(a,null,null,0,ny,0,ny,false);
   }
  }
+ // Who walks sideways on a side ramp goes up or down with it, and stays inside the slope.
+ double Climb(SimBody a,double dx,double dy){
+  Shape2 s=a.Shape;
+  for(int i=current.Maps.Count-1;i>=0;i--){
+   var map=current.Maps[i];if(!map.High||map.Cells.Count==0)continue;
+   int size=map.Size,x=(int)Math.Floor(s.X/size),y=(int)Math.Floor(s.Y/size);var cell=map.Get(x,y);if(cell==null)continue;
+   double slope=HighGround.Slope(cell.Part);
+   if(slope==0)return 0;
+   double turn=-dx*slope;
+   if(cell.Part<HighGround.LeftTop||cell.Part>HighGround.RightBase)return turn;
+   int top=cell.Part==HighGround.LeftTop||cell.Part==HighGround.LeftBase?HighGround.LeftTop:HighGround.RightTop,first=y,last=y;
+   Func<int,int> part=row=>{var c=map.Get(x,row);return c==null?-1:c.Part;};
+   if(cell.Part!=top)first=last=y-1;
+   while(part(first-1)==top)first--;while(part(last+1)==top)last++;
+   double rise=(s.X+dx)/size-x;if(slope<0)rise=1-rise;rise=Math.Max(0,Math.Min(1,rise));
+   double high=(first+1-rise)*size+s.ExtentY+1,low=(last+2-rise)*size-s.ExtentY-1,want=s.Y+dy+turn;
+   double fix=high>low?0:Math.Max(high,Math.Min(low,want))-want,most=Math.Abs(dx)*.6;
+   return turn+Math.Max(-most,Math.Min(most,fix));
+  }
+  return 0;
+ }
  void SweepMotion(SimBody a){
   var item=a.Item;var body=item.Body;
   double dx=a.TravelX,dy=a.TravelY;
   if(!item.Collidable||item.IsTrigger){a.X+=dx;a.Y+=dy;Boundary(a);return;}
+  if(dx!=0&&Math.Abs(dx)<=24&&!body.IgnoreTiles)dy+=Climb(a,dx,dy);
   for(int pass=0;pass<6;pass++){
    if(Math.Abs(dx)+Math.Abs(dy)<1e-8&&body.Mode!=Asteria.BodyMode.Dynamic)break;
    Shape2 shape=a.Shape;
+   if(!Covered(shape,dx,dy))FillGrid(null);
    SweepHit best=SweepHit.Miss;
    SimBody other=null;TilePlane map=null;int tx=0,ty=0;
    foreach(var b in spatial.Query(shape,dx,dy)){
@@ -225,6 +251,35 @@ internal sealed class PhysicsWorld {
   }
   Boundary(a);
  }
+ // Only what is near something that moves can be hit. The areas have room to spare,
+ // and a body that still leaves them asks for the complete grid.
+ struct Area { internal double X0,Y0,X1,Y1; }
+ readonly List<Area> areas=new List<Area>();
+ readonly List<SimBody> movers=new List<SimBody>();
+ bool whole;
+ bool Covered(Shape2 s,double dx,double dy){
+  if(whole)return true;
+  double x0=s.X-s.ExtentX+Math.Min(0,dx),x1=s.X+s.ExtentX+Math.Max(0,dx),y0=s.Y-s.ExtentY+Math.Min(0,dy),y1=s.Y+s.ExtentY+Math.Max(0,dy);
+  foreach(var r in areas)if(x0>=r.X0&&x1<=r.X1&&y0>=r.Y0&&y1<=r.Y1)return true;
+  return false;
+ }
+ void FillGrid(List<SimBody> moving){
+  areas.Clear();whole=moving==null||moving.Count>48;spatial.Clear();
+  if(!whole)foreach(var a in moving){
+   var s=a.Before;double room=64+Math.Abs(a.TravelX)+Math.Abs(a.TravelY);
+   areas.Add(new Area{X0=s.X-s.ExtentX-room,X1=s.X+s.ExtentX+room,Y0=s.Y-s.ExtentY-room,Y1=s.Y+s.ExtentY+room});
+  }
+  foreach(var a in actors){
+   var o=a.Item;if(!o.Collidable||o.IsTrigger)continue;
+   var s=a.Before;
+   if(!whole){
+    double x0=s.X-s.ExtentX+Math.Min(0,a.TravelX),x1=s.X+s.ExtentX+Math.Max(0,a.TravelX),y0=s.Y-s.ExtentY+Math.Min(0,a.TravelY),y1=s.Y+s.ExtentY+Math.Max(0,a.TravelY);
+    bool near=false;for(int i=0;i<areas.Count&&!near;i++){var r=areas[i];near=x1>=r.X0-1&&x0<=r.X1+1&&y1>=r.Y0-1&&y0<=r.Y1+1;}
+    if(!near)continue;
+   }
+   spatial.Add(a,s,a.TravelX,a.TravelY);
+  }
+ }
  void DetectTriggers(){
   spatial.Clear();
   foreach(var a in actors)if(a.Item.Collidable)spatial.Add(a,a.Before,a.X-a.LastX,a.Y-a.LastY);
@@ -244,26 +299,26 @@ internal sealed class PhysicsWorld {
   }
  }
  internal void ResolveMotion(float dt){
-  physicsChecks=0;AdvanceVelocity(dt);
-  bool needsSolids=false,needsTriggers=false;
+  physicsChecks=0;movers.Clear();restless.Clear();
+  bool steps=live.Steps.Count!=0,needsSolids=false,needsTriggers=false,endless=current.InfiniteWorld;
+  // Without FixedUpdate nobody reads the marks between the steps, so the search for driven bodies clears them on the way.
+  if(!steps){driven.Clear();foreach(var a in actors){var body=a.Item.Body;body.HitWall=body.Grounded=false;if(body.Mode!=Asteria.BodyMode.Manual)driven.Add(a);}}
+  AdvanceVelocity(dt);
   foreach(var a in actors){
    var o=a.Item;
-   o.Body.HitWall=o.Body.Grounded=false;
+   var body=o.Body;if(steps)body.HitWall=body.Grounded=false;
    a.TravelX=SafeNumber((double)o.X-a.FromX+a.TravelX);
    a.TravelY=SafeNumber((double)o.Y-a.FromY+a.TravelY);
    if(o.Collidable){
     if(o.IsTrigger)needsTriggers=true;
-    else if(a.TravelX!=0||a.TravelY!=0||o.Body.Mode==Asteria.BodyMode.Dynamic)needsSolids=true;
+    else if(a.TravelX!=0||a.TravelY!=0||body.Mode==Asteria.BodyMode.Dynamic){needsSolids=true;movers.Add(a);}
    }
+   if(a.TravelX!=0||a.TravelY!=0||o.Parent!=null||body.Mode==Asteria.BodyMode.Dynamic||
+      !endless&&(body.ClampCollider||a.X<0||a.Y<0||a.X>W||a.Y>H))restless.Add(a);
   }
   // A stationary manual collider can still be hit by any moving body.
-  if(needsSolids){
-   spatial.Clear();
-   foreach(var a in actors)if(a.Item.Collidable&&!a.Item.IsTrigger)spatial.Add(a,a.Before,a.TravelX,a.TravelY);
-  }
-  foreach(var a in actors){
-   if(a.TravelX==0&&a.TravelY==0&&a.Item.Parent==null&&a.Item.Body.Mode!=Asteria.BodyMode.Dynamic&&
-      (current.InfiniteWorld||(!a.Item.Body.ClampCollider&&a.X>=0&&a.Y>=0&&a.X<=W&&a.Y<=H)))continue;
+  if(needsSolids)FillGrid(movers);
+  foreach(var a in restless){
    SweepMotion(a);
    a.Item.X=(int)Math.Round(a.X);a.Item.Y=(int)Math.Round(a.Y);
   }

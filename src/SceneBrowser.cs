@@ -49,16 +49,16 @@ partial class Studio {
   if(p==null||run!=null||busy)return;
   var selected=layoutMode?((object)widget??scene.Canvas):pick;
   int scroll=objects.TopIndex;
-  busy=true;objects.BeginUpdate();
+  busy=true;
   try{
    UpdateHierarchy();
    if(selected!=null&&objects.Items.Contains(selected))objects.SelectedItem=selected;
    if(objects.Items.Count>0)objects.TopIndex=Math.Min(Math.Max(0,scroll),objects.Items.Count-1);
-  }finally{objects.EndUpdate();busy=false;}
+  }finally{busy=false;}
  }
- readonly List<object> treeRows=new List<object>();
+ List<object> treeRows=new List<object>();
  void PopulateTree(){
-  treeRows.Clear();
+  treeRows=new List<object>(scene.Items.Count+8);
   parentsInTree.Clear();matches.Clear();
   string q=sceneSearch.Text.Trim();filtering=inView.Checked||q!="";
   var clip=Viewport().Clip;
@@ -89,13 +89,11 @@ partial class Studio {
     if(filtering||!folded.Contains(BranchId(canvas)))foreach(var rootWidget in nodes[null])branch(rootWidget);
    }
   }
-  foreach(var o in scene.Items.Where(i=>i.Parent==null).OrderByDescending(i=>i.Layer))AddBranch(o);
-  int prefix=objects.Items.Count;
-  if(prefix>treeRows.Count)prefix=0;
-  for(int k=0;k<prefix;k++)if(objects.Items[k]!=treeRows[k]){prefix=0;break;}
-  if(prefix==0)objects.Items.Clear();
-  if(prefix<treeRows.Count)objects.Items.AddRange(treeRows.Skip(prefix).ToArray());
-  objects.Invalidate();treeRows.Clear();count.Text=objects.Items.Count.ToString();
+  // Highest layer first, keeping the order of creation.
+  var shelves=new SortedDictionary<int,List<Item>>();List<Item> shelf=null;int at=0;
+  foreach(var o in scene.Items){if(o.Parent!=null)continue;if(shelf==null||o.Layer!=at){at=o.Layer;if(!shelves.TryGetValue(at,out shelf))shelves.Add(at,shelf=new List<Item>());}shelf.Add(o);}
+  bool plain=!filtering&&children.Count==0;foreach(var list in shelves.Values.Reverse())if(plain)treeRows.AddRange(list);else foreach(var o in list)AddBranch(o);
+  objects.SetRows(treeRows);treeRows=new List<object>();count.Text=objects.Items.Count.ToString();
  }
  void CreateVisual(bool prefab){
   var choices=p.Library().Where(o=>prefab?o is Prefab:o is Asset&&!((Asset)o).Audio).ToArray();

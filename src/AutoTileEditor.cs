@@ -19,6 +19,12 @@ partial class Studio {
   }
   tile.Touch();
  }
+ // A sheet with slanted pieces is always read in the same order, 8 cells per row.
+ static void FillLinks(AutoTile tile,int x0,int y0){
+  tile.Rules.Clear();var masks=AutoTile.LinkMasks();
+  for(int i=0;i<masks.Count;i++)if(x0+i%8<tile.Columns&&y0+i/8<tile.Rows)tile.Rules.Add(new AutoTileRule{Column=x0+i%8,Row=y0+i/8,Mask=masks[i]});
+  tile.Touch();
+ }
  // Reads which sides reach the edge of each cell. Needs a transparent background.
  static int DetectAutoTile(AutoTile tile,Bitmap image){
   tile.Rules.Clear();
@@ -117,8 +123,8 @@ partial class Studio {
    Title(d,BF("Size in scene (px)","Tamanho na cena (px)"),16,182,150);var cell=number(168,182,tile.CellSize,4,1024);
    Title(d,BF("Connections","Conexões"),16,222,190).ForeColor=mint;
    var kind=Put(d,new GraphiteCombo(),16,252,218,28);InitList(kind);
-   kind.Items.AddRange(new object[]{BF("4 sides (up to 16 tiles)","4 lados (até 16 tiles)"),BF("Sides + corners (up to 47)","Lados + cantos (até 47)")});
-   kind.SelectedIndex=tile.Corners?1:0;
+   kind.Items.AddRange(new object[]{BF("4 sides (up to 16 tiles)","4 lados (até 16 tiles)"),BF("Sides + corners (up to 47)","Lados + cantos (até 47)"),BF("8 directions, for fences","8 direções, para cercas")});
+   kind.SelectedIndex=tile.Links?2:tile.Corners?1:0;
    var solid=Put(d,new CheckBox{Text=BF("Solid (collider)","Sólido (colisor)"),Checked=item.Collidable},16,290,218,27);
    var border=Put(d,new CheckBox{Text=BF("Connect to scene border","Conectar na borda da cena"),Checked=tile.JoinBorder},16,318,218,27);
    Title(d,BF("Fill for me","Preencher sozinho"),16,356,218).ForeColor=mint;
@@ -147,7 +153,7 @@ partial class Studio {
    Point chosen=new Point(0,0);bool loading=false;const int cells=8;int trialStep=30;
    var map=new TilePlane{Size=32};
    var tops=new TilePlane{Size=32,High=true};var place=new Scene{InfiniteWorld=true};place.Maps.Clear();place.Maps.Add(map);place.Maps.Add(tops);
-   foreach(var pt in new[]{new Point(1,1),new Point(2,1),new Point(3,1),new Point(1,2),new Point(2,2),new Point(3,2),new Point(4,2),new Point(1,3),new Point(2,3),new Point(3,3),new Point(4,3),new Point(5,3),new Point(6,3),new Point(3,4),new Point(3,5),new Point(6,6)})map.Set(pt.X,pt.Y,new TileCell{Template="t"});
+   foreach(var pt in new[]{new Point(1,1),new Point(2,1),new Point(3,1),new Point(1,2),new Point(2,2),new Point(3,2),new Point(4,2),new Point(1,3),new Point(2,3),new Point(3,3),new Point(4,3),new Point(5,3),new Point(6,3),new Point(3,4),new Point(3,5),new Point(6,6)}.Where(q=>!tile.Links).Concat(new[]{new Point(1,1),new Point(2,1),new Point(3,1),new Point(4,2),new Point(5,3),new Point(5,4),new Point(4,5),new Point(3,6),new Point(2,6),new Point(1,5),new Point(1,4),new Point(1,3),new Point(1,2)}.Where(q=>tile.Links)))map.Set(pt.X,pt.Y,new TileCell{Template="t"});
    Func<Bitmap> art=()=>{var a=find(tile.ImageId);return a==null?null:a.Image;};
    string offered=null;bool offers=false;
    Func<bool> offer=()=>{string key=tile.ImageId+tile.Columns+"x"+tile.Rows;if(key!=offered){offered=key;var image=art();offers=image!=null&&FindHigh(image,tile)!=null;}return offers;};
@@ -168,7 +174,7 @@ partial class Studio {
    Action seekHigh=()=>{
     var image=art();if(image==null)return;
     var found=FindHigh(image,tile);
-    if(found!=null)tile.High=found;
+    if(found!=null){if(tile.High!=null)found.RampImage=tile.High.RampImage;else if(spare!=null)found.RampImage=spare.RampImage;tile.High=found;}
     else if(spare!=null&&spare.Fits(tile.Columns,tile.Rows))tile.High=spare;
     else{
      var guessed=new HighGround{Column=Math.Max(0,Math.Min(tile.Columns-4,chosen.X)),Row=Math.Max(0,Math.Min(tile.Rows-5,chosen.Y))};guessed.Wall=guessed.Row+4;tile.High=guessed.Fits(tile.Columns,tile.Rows)?guessed:null;
@@ -187,6 +193,7 @@ partial class Studio {
     tile.Columns=Math.Min((int)columns.Value,image.Width);tile.Rows=Math.Min((int)rows.Value,image.Height);
     tile.Rules.RemoveAll(r=>r.Column>=tile.Columns||r.Row>=tile.Rows);
     if(tile.High!=null&&!tile.High.Fits(tile.Columns,tile.Rows)){tile.High=null;loading=true;useHigh.Checked=false;loading=false;}
+    if(tile.Low!=null&&!tile.Low.Fits(tile.Columns,tile.Rows))tile.Low=null;
     if(chosen.X>=tile.Columns||chosen.Y>=tile.Rows)chosen=Point.Empty;
     loading=true;columns.Value=tile.Columns;rows.Value=tile.Rows;loading=false;layout();
    };
@@ -208,7 +215,7 @@ partial class Studio {
    Func<int> selectedSource=()=>Math.Max(0,item.Sprites.FindIndex(s=>s.Frame.AssetId==tile.ImageId));
    source.SelectedIndexChanged+=delegate{
     if(loading)return;var sprite=source.SelectedItem as ObjectSprite;if(sprite==null||sprite.Frame.AssetId==tile.ImageId)return;
-    tile.ImageId=sprite.Frame.AssetId;tile.Rules.Clear();tile.High=spare=null;loading=true;useHigh.Checked=false;loading=false;tops.Cells.Clear();chosen=Point.Empty;guess();
+    tile.ImageId=sprite.Frame.AssetId;tile.Rules.Clear();tile.High=spare=tile.Low=null;loading=true;useHigh.Checked=false;loading=false;tops.Cells.Clear();chosen=Point.Empty;guess();
    };
    Btn(d,"+",200,38,34,()=>{
     var image=BrowseImage(null,d);if(image==null)return;
@@ -217,7 +224,7 @@ partial class Studio {
    pixels.ValueChanged+=delegate{byPixels();};columns.ValueChanged+=delegate{split();};rows.ValueChanged+=delegate{split();};
    zoom.ValueChanged+=delegate{layout();};
    cell.ValueChanged+=delegate{tile.CellSize=(int)cell.Value;};
-   kind.SelectedIndexChanged+=delegate{tile.Corners=kind.SelectedIndex==1;repaint();};
+   kind.SelectedIndexChanged+=delegate{tile.Corners=kind.SelectedIndex==1;tile.Links=kind.SelectedIndex==2;if(tile.Links&&tile.Columns==8&&tile.Rows==8&&!tile.Rules.Any(r=>(r.Mask&AutoTile.Beside)!=0))FillLinks(tile,0,0);repaint();};
    weight.ValueChanged+=delegate{if(loading)return;var rule=tile.Rule(chosen.X,chosen.Y);if(rule!=null){rule.Weight=(int)weight.Value;trial.Invalidate();}};
    Func<Action,Action> replace=fill=>()=>{fill();repaint();};
    var three=Btn(d,"3 × 3",16,386,70,replace(()=>FillAutoTile(tile,0,chosen.X,chosen.Y)));
@@ -251,15 +258,15 @@ partial class Studio {
     float w=(sheet.Width-1f)/tile.Columns,h=(sheet.Height-1f)/tile.Rows;
     int x0=Math.Max(0,(int)(e.ClipRectangle.Left/w)),x1=Math.Min(tile.Columns-1,(int)(e.ClipRectangle.Right/w));
     int y0=Math.Max(0,(int)(e.ClipRectangle.Top/h)),y1=Math.Min(tile.Rows-1,(int)(e.ClipRectangle.Bottom/h));
-    using(var off=new SolidBrush(Color.FromArgb(150,ink)))using(var on=new SolidBrush(Color.FromArgb(150,120,90,255)))using(var grid=new Pen(Color.FromArgb(70,255,255,255)))using(var pen=new Pen(mint))
+    using(var off=new SolidBrush(Color.FromArgb(150,ink)))using(var on=new SolidBrush(Color.FromArgb(150,120,90,255)))using(var gap=new SolidBrush(Color.FromArgb(170,90,200,255)))using(var grid=new Pen(Color.FromArgb(70,255,255,255)))using(var pen=new Pen(mint))
     for(int y=y0;y<=y1;y++)for(int x=x0;x<=x1;x++){
      var box=new RectangleF(x*w,y*h,w,h);
      g.DrawImage(image,box,new TileCell{Columns=tile.Columns,Rows=tile.Rows,Column=x,Row=y}.Region(image),GraphicsUnit.Pixel);
      var rule=tile.Rule(x,y);
      if(rule==null){if(tile.High==null||!tile.High.Covers(x,y))g.FillRectangle(off,box);}
      else for(int z=0;z<9;z++){
-      if(z!=4&&(!tile.Corners&&zoneBits[z]>15||(AutoTile.Reduce(rule.Mask,tile.Corners)&zoneBits[z])==0))continue;
-      g.FillRectangle(on,box.X+z%3*w/3,box.Y+z/3*h/3,w/3,h/3);
+      if(z!=4&&(!tile.Corners&&!tile.Links&&zoneBits[z]>15||(tile.Key(rule.Mask)&zoneBits[z])==0))continue;
+      g.FillRectangle(tile.Links&&(rule.Mask&AutoTile.Beside)!=0?gap:on,box.X+z%3*w/3,box.Y+z/3*h/3,w/3,h/3);
      }
      g.DrawRectangle(grid,box.X,box.Y,box.Width,box.Height);
     }
@@ -284,8 +291,8 @@ partial class Studio {
     var rule=tile.Rule(x,y);int bit=zoneBits[zy*3+zx];
     if(bit==0){
      if(e.Button==MouseButtons.Right){if(rule!=null)tile.Rules.Remove(rule);}
-     else if(rule==null)tile.Rules.Add(new AutoTileRule{Column=x,Row=y});else if(first)tile.Rules.Remove(rule);
-    }else if(bit<16||tile.Corners){
+     else if(rule==null)tile.Rules.Add(new AutoTileRule{Column=x,Row=y});else if(first){if(tile.Links&&(rule.Mask&AutoTile.Beside)==0)rule.Mask=AutoTile.Beside;else tile.Rules.Remove(rule);}
+    }else if(bit<16||tile.Corners||tile.Links){
      if(e.Button==MouseButtons.Right){if(rule!=null)rule.Mask&=~bit;}
      else{if(rule==null)tile.Rules.Add(rule=new AutoTileRule{Column=x,Row=y});rule.Mask|=bit;}
     }
@@ -297,6 +304,10 @@ partial class Studio {
     if(image!=null)foreach(var c in map.Cells){
      var tileCell=tile.Resolve(null,map,"t",c.X,c.Y,false);
      if(tileCell!=null)g.DrawImage(image,new Rectangle(2+c.X*trialStep,2+c.Y*trialStep,trialStep,trialStep),tileCell.Region(image),GraphicsUnit.Pixel);
+    }
+    if(image!=null&&tile.Links)for(int y=0;y<cells;y++)for(int x=0;x<cells;x++){
+     var gapCell=map.Get(x,y)==null?tile.BesideCell(map,"t",x,y):null;
+     if(gapCell!=null)g.DrawImage(image,new Rectangle(2+x*trialStep,2+y*trialStep,trialStep,trialStep),gapCell.Region(image),GraphicsUnit.Pixel);
     }
     if(image!=null&&tile.High!=null)foreach(var c in tops.Cells)g.DrawImage(image,new Rectangle(2+c.X*trialStep,2+c.Y*trialStep,trialStep,trialStep),c.Region(image),GraphicsUnit.Pixel);
     using(var grid=new Pen(Color.FromArgb(34,255,255,255)))for(int i=0;i<=cells;i++){g.DrawLine(grid,2+i*trialStep,2,2+i*trialStep,2+cells*trialStep);g.DrawLine(grid,2,2+i*trialStep,2+cells*trialStep,2+i*trialStep);}

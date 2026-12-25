@@ -7,7 +7,7 @@ using System.Windows.Forms;
 partial class Studio {
  FlowLayoutPanel gallery{get{return cards;}}
  readonly Panel galleryTools=new Panel();
- readonly NumericUpDown radiusControl=new NumericUpDown{Minimum=8,Maximum=512,Increment=4};
+ readonly NumericUpDown radiusControl=new NumericUpDown{Minimum=8,Maximum=RadiusLimit,Increment=4};
  readonly NumericUpDown amountControl=new NumericUpDown{Minimum=1,Maximum=32};
  Label radiusText,amountText;
  Button editBrush,stopBrush;
@@ -63,7 +63,7 @@ partial class Studio {
  void UpdateArea(){
   if(syncingTools||activeBrush==null)return;
   activeBrush.Amount=(int)amountControl.Value;activeBrush.Radius=(int)radiusControl.Value;
-  ClearMarks();Changed();
+  ClearMarks();TrackLater();
  }
  void SyncGallery(){
   if(editBrush==null)return;

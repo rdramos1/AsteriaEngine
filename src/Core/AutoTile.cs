@@ -17,6 +17,11 @@ public sealed partial class AutoTile {
  public string ImageId="";
  public int Columns=1,Rows=1,CellSize=32;
  public bool Corners,JoinBorder;
+ // Fences and walls: a cell also connects to the one across its corner, when both cells beside that corner are empty.
+ [DefaultValue(false)] public bool Links;
+ // A slanted piece also covers a corner of the two empty cells beside it. Those get a cell of their own, with this Part, that never blocks.
+ internal const int Between=100;
+ internal const int Beside=256;
  // Object painted below this one, such as dirt under loose stones. It makes two paths blend.
  [DefaultValue("")] public string UnderId="";
  public List<AutoTileRule> Rules=new List<AutoTileRule>();
@@ -24,7 +29,7 @@ public sealed partial class AutoTile {
  internal void Touch(){cache=null;}
  public AutoTile Copy(){
   var copy=(AutoTile)MemberwiseClone();
-  copy.Rules=Rules.Select(r=>r.Copy()).ToList();copy.cache=null;if(High!=null)copy.High=High.Copy();return copy;
+  copy.Rules=Rules.Select(r=>r.Copy()).ToList();copy.cache=null;if(High!=null)copy.High=High.Copy();if(Low!=null)copy.Low=Low.Copy();return copy;
  }
  internal AutoTileRule Rule(int column,int row){return Rules.Find(r=>r.Column==column&&r.Row==row);}
  // A corner only matters when both sides that touch it are connected.
@@ -36,23 +41,39 @@ public sealed partial class AutoTile {
   if((mask&N)==0||(mask&W)==0)mask&=~NW;
   return mask&255;
  }
+ internal int Key(int mask){
+  if(!Links)return Reduce(mask,Corners);
+  if((mask&Beside)!=0)return mask&(Beside|240);
+  if((mask&(N|E))!=0)mask&=~NE;
+  if((mask&(S|E))!=0)mask&=~SE;
+  if((mask&(S|W))!=0)mask&=~SW;
+  if((mask&(N|W))!=0)mask&=~NW;
+  return mask&255;
+ }
+ // Every different cell of a sheet with links, in order: 47 pieces and then the 15 that go between them.
+ internal static List<int> LinkMasks(){
+  var probe=new AutoTile{Links=true};var list=new List<int>();
+  for(int m=0;m<256;m++)if(probe.Key(m)==m)list.Add(m);
+  for(int m=1;m<16;m++)list.Add(Beside|m<<4);
+  return list;
+ }
  static int Bits(int n){int count=0;for(;n!=0;n&=n-1)count++;return count;}
  static int Distance(int a,int b){int d=a^b;return Bits(d&15)*8+Bits(d>>4);}
  AutoTileRule[] Candidates(int mask){
   if(cache==null)cache=new Dictionary<int,AutoTileRule[]>();
   AutoTileRule[] found;
   if(cache.TryGetValue(mask,out found))return found;
-  found=Rules.Where(r=>Reduce(r.Mask,Corners)==mask).ToArray();
-  if(found.Length==0&&Rules.Count>0){
-   var nearest=Rules[0];
-   foreach(var rule in Rules)if(Distance(Reduce(rule.Mask,Corners),mask)<Distance(Reduce(nearest.Mask,Corners),mask))nearest=rule;
-   found=new[]{nearest};
+  found=Rules.Where(r=>Key(r.Mask)==mask).ToArray();
+  if(found.Length==0&&(mask&Beside)==0){
+   AutoTileRule nearest=null;
+   foreach(var rule in Rules)if((Key(rule.Mask)&Beside)==0&&(nearest==null||Distance(Key(rule.Mask),mask)<Distance(Key(nearest.Mask),mask)))nearest=rule;
+   if(nearest!=null)found=new[]{nearest};
   }
   cache[mask]=found;return found;
  }
  // Variations depend on the position, so repainting never reshuffles the map.
  internal AutoTileRule Match(int mask,int x,int y){
-  var options=Candidates(Reduce(mask,Corners));
+  var options=Candidates(Key(mask));
   if(options.Length<2)return options.Length==0?null:options[0];
   int total=options.Sum(r=>Math.Max(0,r.Weight));if(total==0)return options[0];
   uint hash;unchecked{hash=(uint)x*73856093u^(uint)y*19349663u;hash^=hash>>13;hash*=1274126177u;hash^=hash>>16;}
@@ -61,6 +82,10 @@ public sealed partial class AutoTile {
   return options[0];
  }
  internal static bool Owns(TileCell cell,string owner){
+  return cell!=null&&cell.Template==owner&&cell.Part!=Between&&String.IsNullOrEmpty(cell.TemplateSprite);
+ }
+ // The cells between slanted pieces belong to the object too, but do not count as painted.
+ internal static bool Uses(TileCell cell,string owner){
   return cell!=null&&cell.Template==owner&&String.IsNullOrEmpty(cell.TemplateSprite);
  }
  internal static bool IsAuto(TileCell cell){
@@ -76,6 +101,19 @@ public sealed partial class AutoTile {
   }
   return mask;
  }
+ // Corners of an empty cell crossed by a slanted piece.
+ internal int BesideAt(TilePlane map,string owner,int x,int y){
+  if(!Links)return 0;int mask=MaskAt(null,map,owner,x,y),cross=0;
+  if((mask&(N|E|NE))==(N|E))cross|=NE;
+  if((mask&(S|E|SE))==(S|E))cross|=SE;
+  if((mask&(S|W|SW))==(S|W))cross|=SW;
+  if((mask&(N|W|NW))==(N|W))cross|=NW;
+  return cross;
+ }
+ internal TileCell BesideCell(TilePlane map,string owner,int x,int y){
+  int cross=BesideAt(map,owner,x,y);var rule=cross==0?null:Match(Beside|cross,x,y);if(rule==null)return null;
+  return new TileCell{Image=ImageId,Columns=Columns,Rows=Rows,Column=rule.Column,Row=rule.Row,Template=owner,Part=Between};
+ }
  internal TileCell Resolve(Scene scene,TilePlane map,string owner,int x,int y,bool solid){
   var rule=Match(MaskAt(scene,map,owner,x,y),x,y);if(rule==null)return null;
   return new TileCell{Image=ImageId,Columns=Columns,Rows=Rows,Column=rule.Column,Row=rule.Row,Solid=solid,Template=owner};
@@ -83,7 +121,7 @@ public sealed partial class AutoTile {
  internal void Check(Project project,string name){
   var image=project.Assets.Find(a=>a.ResourceId==ImageId&&!a.Audio);
   if(image==null||Columns<1||Rows<1||Columns>1024||Rows>1024||CellSize<4||CellSize>1024||Rules==null||
-     Rules.Any(r=>r==null||r.Column<0||r.Row<0||r.Column>=Columns||r.Row>=Rows)||High!=null&&!High.Fits(Columns,Rows))
+     Rules.Any(r=>r==null||r.Column<0||r.Row<0||r.Column>=Columns||r.Row>=Rows)||Storeys().Any(h=>!h.Fits(Columns,Rows)))
    throw new InvalidDataException("Invalid autotile in "+name);
  }
 }
@@ -171,11 +209,20 @@ public partial class Project {
   RetileAround(scene,plane,x,y);return true;
  }
  internal bool Retile(Scene scene,TilePlane map,int x,int y){
-  var cell=map.Get(x,y);if(!AutoTile.IsAuto(cell))return false;
+  var cell=map.Get(x,y);if(cell==null||cell.Part==AutoTile.Between)return RetileBeside(scene,map,x,y,cell);if(!AutoTile.IsAuto(cell))return false;
   var model=Prefabs.Find(m=>m.Id==cell.Template);if(model==null||model.AutoTile==null)return false;
-  if(cell.Part>0)return model.AutoTile.High!=null&&model.AutoTile.Look(scene,map,model.Id,x,y);
+  if(cell.Part>0)return model.AutoTile.Kind(map)!=null&&model.AutoTile.Look(scene,map,model.Id,x,y);
   var next=model.AutoTile.Resolve(scene,map,model.Id,x,y,model.Blueprint.Collidable);
   return next!=null&&map.Set(x,y,next);
+ }
+ // An empty cell only gets a piece when it sits in the corner of two painted ones.
+ bool RetileBeside(Scene scene,TilePlane map,int x,int y,TileCell cell){
+  if(map.High)return false;TileCell next=null;
+  for(int i=0;i<4&&next==null;i++){
+   var side=map.Get(i==0?x+1:i==1?x-1:x,i==2?y+1:i==3?y-1:y);if(!AutoTile.IsAuto(side)||side.Part==AutoTile.Between)continue;
+   var model=Prefabs.Find(m=>m.Id==side.Template);if(model!=null&&model.AutoTile!=null&&model.AutoTile.Links)next=model.AutoTile.BesideCell(map,model.Id,x,y);
+  }
+  return next==null?cell!=null&&map.Set(x,y,null):map.Set(x,y,next);
  }
  internal void RetileAround(Scene scene,TilePlane map,int x,int y){
   for(int dy=-1;dy<=1;dy++)for(int dx=-1;dx<=1;dx++)Retile(scene,map,x+dx,y+dy);
@@ -185,13 +232,15 @@ public partial class Project {
   if(model.AutoTile==null)return 0;
   int count=0;
   foreach(var scene in Scenes)foreach(var map in scene.Maps.OrderBy(m=>m.High).ToArray()){
+   foreach(var cell in map.Cells.Where(c=>c.Part==AutoTile.Between&&c.Template==model.Id).ToArray())map.Set(cell.X,cell.Y,null);
    var own=map.Cells.Where(c=>AutoTile.Owns(c,model.Id)).ToArray();if(own.Length==0)continue;
    if(own.Length==map.Cells.Count)map.Size=model.AutoTile.CellSize;
    if(map.High){
-    if(model.AutoTile.High==null){foreach(var cell in own)map.Set(cell.X,cell.Y,null);continue;}
+    if(model.AutoTile.Kind(map)==null){foreach(var cell in own)map.Set(cell.X,cell.Y,null);continue;}
     foreach(var cell in own)model.AutoTile.Structure(scene,map,model.Id,cell.X,cell.Y);
    }
    foreach(var cell in own)Retile(scene,map,cell.X,cell.Y);
+   if(model.AutoTile.Links)foreach(var cell in own){Retile(scene,map,cell.X-1,cell.Y);Retile(scene,map,cell.X+1,cell.Y);}
    count+=own.Length;
   }
   return count;

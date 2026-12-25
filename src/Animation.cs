@@ -15,8 +15,8 @@ partial class Studio {
  }
 
  void TickAnimations(float dt){
-  foreach(var o in run)if(o.AdvanceAnimation(dt))
-   foreach(var b in live)if(b.Self==o)b.OnAnimationEnd(o.Playing.Name);
+  foreach(var o in Item.AdvanceAll(run,dt))
+   foreach(var b in live.Ends)if(b.Self==o&&o.Playing!=null)b.OnAnimationEnd(o.Playing.Name);
  }
  void AnimationEditor(){AnimationEditorFor(pick);}
  bool AnimationEditorFor(Item pick){

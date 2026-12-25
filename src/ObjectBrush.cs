@@ -9,18 +9,30 @@ using System.Windows.Forms;
 // An object with a brush becomes the brush: click it, then paint in the scene.
 partial class Studio {
  Prefab armedObject,autoPaint;
- // 0 paints the ground, 1 the high ground and 2 places ramps.
- int autoLevel;string autoLevelOwner="";
+ // 0 paints the ground, 1 the high ground, 2 places ramps and 3 paints the low step. The storey starts at 0.
+ int autoLevel,autoStorey;string autoLevelOwner="";
  void SetAutoLevel(int n){
-  if(autoPaint==null||autoPaint.AutoTile.High==null)return;
+  if(autoPaint==null||(n==3?autoPaint.AutoTile.Low:autoPaint.AutoTile.High)==null&&n!=0)return;
   autoLevel=n;ArmObject(autoPaint);
-  Message(n==0?BF("Ground","Chão"):n==1?BF("High ground • the cliff appears by itself below it","Terreno alto • o paredão aparece sozinho embaixo dele"):BF("Ramp • click beside the lowest row of a high ground, right button removes","Rampa • clique ao lado da última linha do terreno alto, botão direito tira"));
+  Message(n==3?BF("Low step • anybody walks over it. Use Storey to put one on top of the other","Degrau baixo • dá para passar por cima andando. Use Andar para pôr um em cima do outro"):n==0?BF("Ground","Chão"):n==1?BF("High ground • the cliff appears by itself below it","Terreno alto • o paredão aparece sozinho embaixo dele"):autoPaint.AutoTile.High.AllWays?BF("Ramp • click on any side or corner of a high ground. Side by side they join. Right button removes","Rampa • clique em qualquer lado ou canto do terreno alto. Lado a lado elas se juntam. Botão direito tira"):BF("Ramp • click beside the lowest row of a high ground, right button removes","Rampa • clique ao lado da última linha do terreno alto, botão direito tira"));
+ }
+ void SetAutoStorey(int n){
+  if(autoPaint==null||autoLevel==0||n==autoStorey)return;autoStorey=Math.Max(0,Math.Min(MostStoreys-1,n));ArmObject(autoPaint);
+ }
+ const int MostStoreys=8;
+ // Goes to the high ground seen at a cell, whatever its kind and storey.
+ bool FollowStorey(Point cell){
+  foreach(var m in scene.Maps.Where(m=>m.High&&m.Size==paintMap.Size&&m.Number==paintMap.Number).Reverse()){
+   var c=m.Get(cell.X,cell.Y);if(!AutoTile.Owns(c,autoPaint.Id))continue;
+   autoStorey=Math.Min(MostStoreys-1,m.Storey);SetAutoLevel(m.Low?3:c.Part<=HighGround.Cliff?1:2);return true;
+  }
+  return false;
  }
  bool StampRamp(int x,int y){
   var tile=autoPaint.AutoTile;
   if(erase){var cell=paintMap.Get(x,y);return AutoTile.Owns(cell,autoPaint.Id)&&cell.Part>HighGround.Cliff&&tile.Lower(scene,paintMap,autoPaint.Id,x,y);}
-  if(tile.PlaceRamp(scene,paintMap,autoPaint.Id,x,y))return true;
-  Message(BF("A ramp goes beside the lowest row of a high ground, with two free cells.","A rampa fica ao lado da última linha do terreno alto, com dois espaços livres."));return false;
+  if(tile.PlaceRamp(scene,paintMap,autoPaint.Id,pointerCell.X,pointerCell.Y))return true;
+  Message(tile.High!=null&&tile.High.AllWays?BF("No room for a ramp here. Click near the border of a high ground, with free cells around it.","Não cabe rampa aqui. Clique perto da borda do terreno alto, com espaço livre em volta."):BF("A ramp goes beside the lowest row of a high ground, with two free cells.","A rampa fica ao lado da última linha do terreno alto, com dois espaços livres."));return false;
  }
  void ClickObjectNode(object tag){
   var part=tag as ObjectPart;var model=ModelOf(tag);
@@ -36,9 +48,10 @@ partial class Studio {
   EndDrag();ExitLayout();ExitPaint();p.SyncObjectBrush(model);
   if(model.AutoTile!=null){
    int size=model.AutoTile.CellSize;var tops=model.AutoTile.High;
-   if(autoLevelOwner!=model.Id||tops==null||autoLevel==2&&!tops.HasRamps)autoLevel=0;
-   autoLevelOwner=model.Id;bool high=autoLevel>0;
-   var map=scene.TerrainPlane(b.Layer,size,high)??new TilePlane{Number=b.Layer,Size=size,High=high,Name=FreeMapName(model.Name+(high?BF(" high"," alto"):""))};
+   if(autoLevelOwner!=model.Id)autoStorey=0;
+   if(autoLevelOwner!=model.Id||(autoLevel==3?model.AutoTile.Low:tops)==null||autoLevel==2&&!tops.HasRamps)autoLevel=0;
+   autoLevelOwner=model.Id;bool high=autoLevel>0,step=autoLevel==3;
+   var map=scene.TerrainPlane(b.Layer,size,high,autoStorey,step)??new TilePlane{Number=b.Layer,Size=size,High=high,Low=step,Storey=high?autoStorey:0,Name=FreeMapName(model.Name+(step?BF(" low"," baixo"):high?BF(" high"," alto"):"")+(high&&autoStorey>0?" "+(autoStorey+1):""))};
    var rule=model.AutoTile.Match(255,0,0);if(rule==null)return;
    FillBrushes(p.SceneBrushes.IndexOf(b),0,false);
    StartPaint(map,new TileCell{Image=model.AutoTile.ImageId,Columns=model.AutoTile.Columns,Rows=model.AutoTile.Rows,Column=rule.Column,Row=rule.Row,Template=model.Id});
@@ -67,6 +80,19 @@ partial class Studio {
   }
   mapTouched=true;p.RetileAround(scene,paintMap,x,y);if(!erase)p.LayUnder(scene,paintMap,autoPaint,x,y);
  }
+ // Drawing a slanted line by hand goes through the cells beside it. The step in the middle is taken back, so the line stays thin.
+ readonly List<Point> trail=new List<Point>();readonly HashSet<Point> trailNew=new HashSet<Point>();
+ void StampLine(Point at){
+  bool slim=!erase&&autoPaint!=null&&autoLevel==0&&autoPaint.AutoTile!=null&&autoPaint.AutoTile.Links;
+  bool had=slim&&AutoTile.Owns(paintMap.Get(at.X,at.Y),autoPaint.Id);Stamp(at.X,at.Y);
+  if(!slim||trail.Count>0&&trail[trail.Count-1]==at)return;
+  if(!had&&AutoTile.Owns(paintMap.Get(at.X,at.Y),autoPaint.Id))trailNew.Add(at);
+  trail.Add(at);int n=trail.Count;if(n<4)return;
+  Point a=trail[n-4],b=trail[n-3],c=trail[n-2];int dx=b.X-a.X,dy=b.Y-a.Y;
+  if(Math.Abs(dx)+Math.Abs(dy)!=1||at.X-c.X!=dx||at.Y-c.Y!=dy||Math.Abs(c.X-b.X)!=Math.Abs(dy)||Math.Abs(c.Y-b.Y)!=Math.Abs(dx)||!trailNew.Contains(b))return;
+  trail.RemoveAt(n-3);if(trail.Contains(b))return;
+  trailNew.Remove(b);if(paintMap.Set(b.X,b.Y,null))p.RetileAround(scene,paintMap,b.X,b.Y);
+ }
  static bool SameGround(TileCell a,TileCell b){return AutoTile.IsAuto(a)&&AutoTile.IsAuto(b)?a.Template==b.Template&&a.Part==b.Part:a.Same(b);}
  Point SnapPoint(Point pt){
   int s=Math.Max(4,activeBrush.CellSize);
@@ -82,8 +108,17 @@ partial class Studio {
   var image=asset.Image;var region=v.Cell().Region(image);if(region.Width<1||region.Height<1)return;
   var viewport=Viewport();var pivot=v.NormalizedPivot(image);var at=viewport.Screen(position);
   float w=v.Width*viewport.K,h=v.Height*viewport.K;
-  DrawFaded(g,image,region,new RectangleF(at.X-w*pivot.X,at.Y-h*pivot.Y,w,h));
+  var box=Rectangle.Round(new RectangleF(at.X-w*pivot.X,at.Y-h*pivot.Y,w,h));if(box.Right<0||box.Bottom<0||box.Left>view.Width||box.Top>view.Height)return;
+  if(box.Width>400||box.Height>400){DrawFaded(g,image,region,box);return;}
+  // The faded copy is made once for each size.
+  int wide=Math.Max(1,box.Width),high=Math.Max(1,box.Height);var key=Tuple.Create((Image)image,region,wide,high);Bitmap ghost;
+  if(!ghosts.TryGetValue(key,out ghost)){
+   if(ghosts.Count>300){foreach(var old in ghosts.Values)old.Dispose();ghosts.Clear();}
+   ghost=new Bitmap(wide,high,PixelFormat.Format32bppPArgb);using(var canvas=Graphics.FromImage(ghost))DrawFaded(canvas,image,region,new RectangleF(0,0,wide,high));ghosts.Add(key,ghost);
+  }
+  g.DrawImageUnscaled(ghost,box.X,box.Y);
  }
+ readonly Dictionary<Tuple<Image,Rectangle,int,int>,Bitmap> ghosts=new Dictionary<Tuple<Image,Rectangle,int,int>,Bitmap>();
  static void DrawFaded(Graphics g,Image image,Rectangle region,RectangleF box){
   using(var attributes=new ImageAttributes()){
    attributes.SetColorMatrix(new ColorMatrix{Matrix33=.55f});
@@ -97,9 +132,9 @@ partial class Studio {
   if(autoLevel>0){
    var tile=autoPaint.AutoTile;string id=autoPaint.Id;int x=mouseCell.X,y=mouseCell.Y;
    if(autoLevel==2){
-    Point top;bool left;if(!tile.RampSpot(scene,paintMap,id,x,y,out top,out left))return;
-    Faint(g,tile.HighCell(scene,paintMap,id,top.X,top.Y,left?HighGround.LeftTop:HighGround.RightTop),top.X,top.Y);
-    Faint(g,tile.HighCell(scene,paintMap,id,top.X,top.Y+1,left?HighGround.LeftBase:HighGround.RightBase),top.X,top.Y+1);return;
+    Point top;int way;if(!tile.FindRamp(scene,paintMap,id,pointerCell.X,pointerCell.Y,out top,out way))return;
+    foreach(var piece in HighGround.Ramps[way])Faint(g,tile.HighCell(scene,paintMap,id,top.X+piece.X,top.Y+piece.Y,piece.Part),top.X+piece.X,top.Y+piece.Y);
+    return;
    }
    var now=paintMap.Get(x,y);if(AutoTile.Owns(now,id)&&now.Part==HighGround.Top)return;
    Faint(g,tile.HighCell(scene,paintMap,id,x,y,HighGround.Top),x,y);
@@ -138,9 +173,10 @@ partial class Studio {
    if(answer>=2)foreach(var level in p.Scenes){
     foreach(var item in level.Items)if(item.PrefabId==model.Id)item.Layer=draft.Layer;
     foreach(var map in level.Maps.Where(m=>m.Number!=draft.Layer).ToArray()){
+     foreach(var cell in map.Cells.Where(c=>c.Part==AutoTile.Between&&c.Template==model.Id).ToArray())map.Set(cell.X,cell.Y,null);
      var own=map.Cells.Where(c=>AutoTile.Owns(c,model.Id)).ToArray();if(own.Length==0)continue;
-     var target=level.TerrainPlane(draft.Layer,map.Size,map.High);
-     if(target==null){target=new TilePlane{Number=draft.Layer,Size=map.Size,High=map.High,Name=map.Name};level.AddPlane(target);}
+     var target=level.TerrainPlane(draft.Layer,map.Size,map.High,map.Storey,map.Low);
+     if(target==null){target=new TilePlane{Number=draft.Layer,Size=map.Size,High=map.High,Low=map.Low,Storey=map.Storey,Name=map.Name};level.AddPlane(target);}
      foreach(var cell in own){target.Set(cell.X,cell.Y,cell);map.Set(cell.X,cell.Y,null);}
      if(map.Cells.Count==0)level.Maps.Remove(map);
     }
@@ -179,7 +215,7 @@ partial class Studio {
    }
    var spacing=number(BF("Distance between items (px)","Distância entre os itens (px)"),88,draft.Spacing,3,4096);
    var cell=number(BF("Grid cell (px)","Célula da grade (px)"),122,draft.CellSize,4,1024);
-   var radiusArea=number(BF("Area radius (px)","Raio da área (px)"),156,draft.Radius,8,512);
+   var radiusArea=number(BF("Area radius (px)","Raio da área (px)"),156,draft.Radius,8,RadiusLimit);
    var amount=number(BF("How many per stroke","Quantos por aplicação"),190,draft.Amount,1,32);
    var density=number(Ui.T("Density (%)"),224,draft.Density,0,100);
    var scatter=number(BF("Random offset (px)","Desvio aleatório (px)"),258,draft.Scatter,0,1024);

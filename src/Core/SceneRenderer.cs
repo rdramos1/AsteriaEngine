@@ -70,7 +70,7 @@ internal sealed partial class SceneRenderer:IDisposable {
   finally{g.Restore(state);}
   return true;
  }
- public void Dispose(){ClearPreviews();if(gpu!=null)gpu.Dispose();foreach(var item in alphaCache.Values)item.Dispose();alphaCache.Clear();}
+ public void Dispose(){ClearPreviews();ClearBlocks();ClearFar();if(gpu!=null)gpu.Dispose();foreach(var item in alphaCache.Values)item.Dispose();alphaCache.Clear();}
  void DrawFrame(Graphics g,Item item,int opacity,RectangleF visible,float cx,float cy){
   var frame=item.CurrentFrame;
   Asset art;
@@ -171,6 +171,21 @@ internal sealed partial class SceneRenderer:IDisposable {
  // Stable ordering within layers. Scripts can change layers at any time.
  Item[] renderInput=new Item[0],renderOrder=new Item[0];
  int[] renderKeys=new int[0];
+ // A scene has few layers, so the objects are dealt to them in one pass and keep their order.
+ static Item[] ByLayer(Item[] objects,int[] layers){
+  var starts=new SortedDictionary<int,int>();int last=0,count=0;
+  for(int i=0;i<layers.Length;i++){
+   if(i!=0&&layers[i]==last){count++;continue;}
+   if(count!=0){int sum;starts.TryGetValue(last,out sum);starts[last]=sum+count;}
+   last=layers[i];count=1;
+  }
+  if(count!=0){int sum;starts.TryGetValue(last,out sum);starts[last]=sum+count;}
+  if(starts.Count<2)return objects;
+  var next=new Dictionary<int,int>();int at=0;foreach(var layer in starts){next[layer.Key]=at;at+=layer.Value;}
+  var result=new Item[objects.Length];
+  for(int i=0;i<layers.Length;i++){int place=next[layers[i]];result[place]=objects[i];next[layers[i]]=place+1;}
+  return result;
+ }
  internal Item[] OrderForDisplay(List<Item> objects){
   bool invalid=objects.Count!=renderInput.Length;
   if(!invalid)for(int i=0;i<objects.Count;i++){
@@ -178,15 +193,18 @@ internal sealed partial class SceneRenderer:IDisposable {
   }
   if(invalid){
    renderInput=objects.ToArray();renderKeys=objects.Select(o=>o.Layer).ToArray();
-   renderOrder=objects.OrderBy(o=>o.Layer).ToArray();
+   renderOrder=ByLayer(renderInput,renderKeys);
   }
   return renderOrder;
  }
  internal void RenderLayers(Graphics g,Projection projection){
   cellsDrawn=0;if(RenderGpu(g,projection))return;
   var maps=current.Maps.Count<2?current.Maps:current.Maps.OrderBy(m=>m.Number).ToList();
+  if(!DrawBlocks(g,projection,maps))DrawLayers(g,projection,Visible(projection),maps);
+ }
+ void DrawLayers(Graphics g,Projection projection,IEnumerable<Item> objects,List<TilePlane> maps){
   int index=0;Layer2D layer=null;int number=0;bool first=true;
-  foreach(var o in Visible(projection)){
+  foreach(var o in objects){
    if(run!=null&&!o.ActiveInHierarchy)continue;
    if(first||number!=o.Layer){
     first=false;number=o.Layer;

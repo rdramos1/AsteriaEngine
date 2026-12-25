@@ -74,7 +74,7 @@ partial class Studio:Form {
   if(output.TextLength>6000)output.Clear();
   output.AppendText("› "+text+Environment.NewLine);output.SelectionStart=output.TextLength;output.ScrollToCaret();
  }
- void Changed(){occupied=null;nature=null;previewValid=false;Track();Caption();view.Invalidate();}
+ void Changed(){if(!drag&&!rotating&&origin==null&&!ContinuousEdit&&groupOrigins==null&&!freeStroke)drawing.Doubt=true;occupied=null;nature=null;previewValid=false;Track();Caption();view.Invalidate();}
  void Caption(){projectTitle.Text=(path==null?Ui.T("Untitled"):Path.GetFileName(path))+(dirty?"   ●":"");Text="Astéria Engine @VERSION@";}
  void InitList(ListControl c){
   c.BackColor=ink;
@@ -96,7 +96,7 @@ partial class Studio:Form {
 
   sound.SelectedIndexChanged+=(s,e)=>{if(!busy&&pick!=null){pick.Sound=p.Assets.IndexOf(sound.SelectedItem as Asset);Changed();}};
   view.Paint+=(s,e)=>PaintMeasured(e.Graphics);
-  view.MouseDown+=Down;view.MouseMove+=MoveObject;view.MouseUp+=(s,e)=>EndDrag();
+  view.MouseDown+=(s,e)=>Timed("press",()=>Down(s,e));view.MouseMove+=(s,e)=>Timed("move",()=>MoveObject(s,e));view.MouseUp+=(s,e)=>Timed("release",EndDrag);
   view.MouseCaptureChanged+=(s,e)=>{if(!view.Capture){FinishGroup();EndStroke();drag=false;panning=false;rotating=false;origin=null;FlushEdit();}};
   view.DoubleClick+=(s,e)=>{if(!layoutMode&&sceneTool==SceneTool.Move&&(ModifierKeys&(Keys.Control|Keys.Shift))==0&&!freeMode&&!Painting&&!rotating&&origin==null&&run==null&&!RotateHit(view.PointToClient(Cursor.Position))){EndDrag();Safe(ProgramObject);}};
   Resize+=(s,e)=>Arrange();Shown+=(s,e)=>Arrange();
@@ -148,12 +148,11 @@ partial class Studio:Form {
  }
  void RefreshScene(Item item){
   Item.BindHierarchy(scene.Items);
-  Dimensions();busy=true;objects.BeginUpdate();try{
-  UpdateHierarchy();}finally{objects.EndUpdate();}
+  Dimensions();busy=true;UpdateHierarchy();
   busy=false;SelectItem(item);
  }
  void SelectItem(Item o){
-  ExitLayout();FinishGroup();groupItems.Clear();if(o!=null)groupItems.Add(o);
+  ExitLayout();FinishGroup();groupItems.Clear();groupSet.Clear();if(o!=null){groupItems.Add(o);groupSet.Add(o);}
   busy=true;pick=hierarchyAnchor=o;objects.SelectedItem=o;objects.Invalidate();Sync();
   code.Enabled=sound.Enabled=o!=null;
   Bindings();
@@ -231,7 +230,7 @@ partial class Studio:Form {
   if(run==null){
    if(layoutMode){DrawLayout(g);return;}
    PreviewCamera(g);if(freeMode){AreaOverlay(g);RegionOverlay(g);return;}if(Painting){PaintOverlay(g);return;}
-   if(snap)using(var pen=new Pen(Color.FromArgb(50,255,255,255))){
+   if(snap&&20*Zoom>=4)using(var pen=new Pen(Color.FromArgb(50,255,255,255))){
     var r=Viewport().Clip;for(int i=(int)Math.Floor(r.Left/20)*20;i<r.Right;i+=20)g.DrawLine(pen,i,r.Top,i,r.Bottom);
     for(int i=(int)Math.Floor(r.Top/20)*20;i<r.Bottom;i+=20)g.DrawLine(pen,r.Left,i,r.Right,i);
    }
@@ -251,7 +250,9 @@ partial class Studio:Form {
    DrawHud(g);if(gameCanvas!=null)gameCanvas.Draw(g,view.ClientSize,p);
   }
  }
+ Item TopAt(Point q){return scene.SortByLayer(scene.Items.Where(a=>Hit(a,q)&&Selectable(a))).LastOrDefault();}
  bool Hit(Item o,Point q){
+  if(o.Rotation==0&&o.Parent==null)return Math.Abs(q.X-o.X)<=o.Width/2.0&&Math.Abs(q.Y-o.Y)<=o.Height/2.0;
   double a=-o.Rotation*Math.PI/180,x=q.X-o.X,y=q.Y-o.Y;
   return Math.Abs(x*Math.Cos(a)-y*Math.Sin(a))<=o.Width/2.0&&Math.Abs(x*Math.Sin(a)+y*Math.Cos(a))<=o.Height/2.0;
  }
@@ -261,7 +262,7 @@ partial class Studio:Form {
   if(PanStart(e)||FreeStart(e)||PaintStart(e)||sceneTool!=SceneTool.Move&&SelectStart(e))return;
   if(e.Button==MouseButtons.Left&&(ModifierKeys&(Keys.Control|Keys.Shift))!=0){
    var pos=Local(e.Location);
-   var target=scene.SortByLayer(scene.Items).LastOrDefault(a=>Selectable(a)&&Hit(a,pos));
+   var target=TopAt(pos);
    if((ModifierKeys&Keys.Control)!=0)GroupHit(target,pos,true);
    else{SelectItem(target);RememberSelection();}
    return;
@@ -273,7 +274,7 @@ partial class Studio:Form {
    startMouse=e.Location;origin=pick.Copy();if(!testing)view.Capture=true;drag=false;return;
   }
   var q=Local(e.Location);
-  var o=scene.SortByLayer(scene.Items).LastOrDefault(a=>Selectable(a)&&Hit(a,q));
+  var o=TopAt(q);
   if(e.Button==MouseButtons.Left&&GroupHit(o,q,false))return;
   SelectItem(o);RememberSelection();if(o==null&&SelectStart(e,true))return;drag=o!=null&&e.Button==MouseButtons.Left;
   if(drag)offset=new Point(q.X-o.X,q.Y-o.Y);
@@ -302,6 +303,7 @@ partial class Studio:Form {
   brushInspector.Visible=false;ExitPaint();bool start=run==null;ClearControls();StopAudio();EndDrag();
   if(start){
    if(!Trust(scene))return;
+   if(!testing){Message(BF("Starting the game…","Abrindo o jogo…"));bottom.Refresh();}
    try{EnterScene(scene);}catch(Exception e){if(testing)throw;StopScripts();chunks=null;run=null;pending=running=null;Dimensions();MessageBox.Show(this,Ui.T(e.GetBaseException().Message),Ui.T("C# • Startup error"));return;}
   }
   foreach(Control c in Controls)if(c!=top&&c!=bottom&&c!=view&&(!ports.ContainsKey('S')||c!=ports['S']))c.Enabled=!start;
@@ -340,8 +342,8 @@ partial class Studio:Form {
    if(pending!=null){Transition();return;}
   }catch(Exception e){if(testing)throw;Toggle();MessageBox.Show(this,Ui.T(e.Message),Ui.T("C# error"));if(bundle!=null)Close();return;}
   if(player!=null)foreach(var o in run.ToArray()){
-   if(!Touch(player,o))continue;
-   if(o.Legacy("Pickup")||o.Legacy("Hazard")){
+   if(String.IsNullOrEmpty(o.LegacyRole))continue;
+   if((o.Legacy("Pickup")||o.Legacy("Hazard"))&&Touch(player,o)){
     if(o.Sound>=0)Safe(()=>Play(o.Sound));
     if(o.Legacy("Hazard")){result="Game over   •   Esc to exit";break;}
     run.Remove(o);score++;completed++;
@@ -376,7 +378,7 @@ partial class Studio:Form {
   pick.Components[0].Fields.Clear();
   this.inputs[3].Text="123";Commit(3);if(pick.Width!=123)return 40;
   focus.PerformClick();if(dock.Visible)return 41;focus.PerformClick();if(!dock.Visible)return 42;
-  foreach(var step in new Action[]{()=>VerifyCompiler(dir),VerifyWorldEdges,()=>VerifyNature(dir),()=>{if(OnWindows)VerifyReference(dir);else Evidence("SKIP • VerifyReference needs Windows");},()=>VerifyMeasurements(dir),()=>{if(OnWindows)VerifyTileSeams();else Evidence("SKIP • VerifyTileSeams needs Windows");},()=>VerifyGardens(dir),()=>VerifySpawning(dir),()=>VerifyRuntimeView(dir),()=>VerifyCompatibility(dir),()=>VerifyLevelTools(dir),()=>{if(OnWindows)VerifyCodeTools();else Evidence("SKIP • VerifyCodeTools needs Windows");},()=>VerifyTimeline(),()=>VerifyRoute(dir),()=>VerifyLinks(dir),()=>VerifyDebug(),()=>VerifyPhysics(dir),()=>VerifyActions(dir),()=>VerifyCameraPanel(dir),()=>VerifyAudio(),()=>VerifyCrystal(dir),()=>VerifyHistory(dir),()=>VerifyResources(dir),()=>VerifyCamera(dir),()=>VerifyAnimation(dir),()=>VerifyTiles(dir),()=>VerifyObjectContents(dir),()=>VerifyObjectTree(dir)})Check(step);
+  foreach(var step in new Action[]{()=>VerifyCompiler(dir),VerifyWorldEdges,()=>VerifyBigWorld(dir),()=>VerifyNature(dir),()=>{if(OnWindows)VerifyReference(dir);else Evidence("SKIP • VerifyReference needs Windows");},()=>VerifyMeasurements(dir),()=>{if(OnWindows)VerifyTileSeams();else Evidence("SKIP • VerifyTileSeams needs Windows");},()=>VerifyGardens(dir),()=>VerifySpawning(dir),()=>VerifyRuntimeView(dir),()=>VerifyCompatibility(dir),()=>VerifyLevelTools(dir),()=>{if(OnWindows)VerifyCodeTools();else Evidence("SKIP • VerifyCodeTools needs Windows");},()=>VerifyTimeline(),()=>VerifyRoute(dir),()=>VerifyLinks(dir),()=>VerifyDebug(),()=>VerifyPhysics(dir),()=>VerifyActions(dir),()=>VerifyCameraPanel(dir),()=>VerifyAudio(),()=>VerifyCrystal(dir),()=>VerifyHistory(dir),()=>VerifyResources(dir),()=>VerifyCamera(dir),()=>VerifyAnimation(dir),()=>VerifyTiles(dir),()=>VerifyObjectContents(dir),()=>VerifyObjectTree(dir)})Check(step);
   if(checkFailures>0)return 77;
   int check5=VerifyFive(dir);if(check5!=0)return check5;
   Evidence("OK • @VERSION@ rotation, blocking, triggers, dimensions, transitions and two packaged games");

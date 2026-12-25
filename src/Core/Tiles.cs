@@ -42,9 +42,15 @@ public class TilePlane {
  public string Name="Terrain";
  public int Number,Size=32;
  [System.ComponentModel.DefaultValue(false)] public bool High;
+ // High ground of the short kind, and how many others are under it. Each storey has its own map, drawn from the lowest up.
+ [System.ComponentModel.DefaultValue(false)] public bool Low;
+ [System.ComponentModel.DefaultValue(0)] public int Storey;
+ internal int Rank{get{return High?1+Storey*2+(Low?1:0):0;}}
  [XmlArrayItem("Cell")] public List<TileCell> Cells=new List<TileCell>();
  Dictionary<long,TileCell> index;
  static long Key(int x,int y){return ((long)x<<32)|(uint)y;}
+ internal void Adopt(TilePlane other){Cells=other.Cells;index=other.index;}
+ internal TilePlane Shell(){var m=(TilePlane)MemberwiseClone();m.index=null;m.Cells=new List<TileCell>();return m;}
  public override string ToString(){return Name+"   •   "+Number+"   /   "+Size+" px";}
  internal void Index(){
   if(index!=null&&index.Count==Cells.Count)return;
@@ -60,7 +66,10 @@ public class TilePlane {
   Index();TileCell value;
   return index.TryGetValue(Key(x,y),out value)?value:null;
  }
+ // Goes up on every change, so views know when to look again.
+ internal int Version;
  internal bool Set(int x,int y,TileCell brush){
+  Version++;
   var before=Get(x,y);var key=Key(x,y);
   if(brush==null){
    if(before==null)return false;
@@ -91,6 +100,25 @@ public class TilePlane {
   var c=Get((int)Math.Floor(x/Size),(int)Math.Floor(y/Size));return c!=null&&c.Solid;
  }
 }
+namespace Asteria {
+ public abstract partial class Behaviour {
+  // The painted maps, not the loaded part, so an endless world also answers far from the camera.
+  internal Scene land;internal Project library;
+  TileCell Top(float x,float y){
+   TileCell top=null;int number=0;if(land==null)return null;
+   foreach(var m in land.Maps){if(m.Cells.Count==0||top!=null&&m.Number<number)continue;var c=m.Get((int)Math.Floor(x/m.Size),(int)Math.Floor(y/m.Size));if(c!=null&&c.Part!=AutoTile.Between){top=c;number=m.Number;}}
+   return top;
+  }
+  public TileCell TileAt(float x,float y){var c=Top(x,y);return c==null?null:c.Copy();}
+  public string TileName(float x,float y){
+   var c=Top(x,y);if(c==null||library==null)return "";var model=String.IsNullOrEmpty(c.Template)?null:library.Prefabs.Find(m=>m.Id==c.Template);return model==null?"":model.Name;
+  }
+  public bool SolidAt(float x,float y){
+   if(land!=null)foreach(var m in land.Maps)if(m.Cells.Count>0&&m.SolidAt(x,y))return true;
+   return false;
+  }
+ }
+}
 public partial class Scene {
  public List<TilePlane> Maps=new List<TilePlane>();
  internal TilePlane PlaneFor(TilePlane source,int number){
@@ -104,7 +132,7 @@ public partial class Scene {
 public partial class Project {
  public List<TilePreset> Palette=new List<TilePreset>();
  partial void ExtraMapUses(Asset a,List<string> uses){
-  foreach(var model in Prefabs)if(model.AutoTile!=null&&model.AutoTile.ImageId==a.ResourceId)uses.Add("Autotile / "+model.Name);
+  foreach(var model in Prefabs)if(model.AutoTile!=null&&(model.AutoTile.ImageId==a.ResourceId||model.AutoTile.Storeys().Any(h=>h.RampImage==a.ResourceId||h.Image==a.ResourceId)))uses.Add("Autotile / "+model.Name);
   foreach(var preset in Palette)if(preset.Brush.Image==a.ResourceId)uses.Add("Palette / "+preset.Name);
   foreach(var scene in Scenes)foreach(var map in scene.Maps)
    if(map.Cells.Any(c=>c.Image==a.ResourceId))uses.Add(scene.Name+" / Tilemap / "+map.Name);

@@ -72,6 +72,36 @@ public sealed partial class FolderProject {
  static string Stamp(string path){
   var info=new FileInfo(path);return info.Exists?info.LastWriteTimeUtc.Ticks+":"+info.Length:"missing";
  }
+ // Looks at the disk away from the window. With many files this takes seconds on some computers.
+ internal int Epoch;
+ volatile bool looking;volatile string seen;volatile bool suspect;DateTime nextLook=DateTime.MinValue;string calm;int seenEpoch=-1;
+ internal bool Restless{get{return waiting.Count>0;}}
+ // True when something on disk may have changed and the window has to look closer.
+ internal bool Glance(){
+  if(looking)return false;
+  if(seen!=null&&seenEpoch==Epoch&&(suspect||seen!=calm||Restless))return true;
+  if(DateTime.UtcNow<nextLook)return false;
+  int epoch=Epoch;var expected=times.ToArray();looking=true;
+  System.Threading.ThreadPool.QueueUserWorkItem(delegate{
+   var spent=System.Diagnostics.Stopwatch.StartNew();
+   try{
+    bool odd=false;
+    foreach(var group in expected.GroupBy(k=>k.Key.Contains("/")?k.Key.Substring(0,k.Key.LastIndexOf('/')):"")){
+     var found=new Dictionary<string,string>(StringComparer.OrdinalIgnoreCase);var dir=new DirectoryInfo(Path.Combine(root,group.Key.Replace('/',Path.DirectorySeparatorChar)));
+     if(dir.Exists)foreach(var f in dir.EnumerateFiles())found[f.Name]=f.LastWriteTimeUtc.Ticks+":"+f.Length;
+     foreach(var k in group){string stamp;if(!found.TryGetValue(k.Key.Substring(k.Key.LastIndexOf('/')+1),out stamp)||stamp!=k.Value){odd=true;break;}}
+     if(odd)break;
+    }
+    var text=new StringBuilder();var assets=new DirectoryInfo(Path.Combine(root,"Assets"));
+    if(assets.Exists)foreach(var e in assets.EnumerateFileSystemInfos("*",SearchOption.AllDirectories).OrderBy(e=>e.FullName,StringComparer.Ordinal)){var f=e as FileInfo;text.Append(e.FullName).Append('|');if(f!=null)text.Append(f.LastWriteTimeUtc.Ticks).Append(':').Append(f.Length);text.Append('\n');}
+    suspect=odd;seenEpoch=epoch;seen=Digest(utf8.GetBytes(text.ToString()));
+   }catch(IOException){seenEpoch=epoch;suspect=true;seen="";}catch(UnauthorizedAccessException){seenEpoch=epoch;suspect=true;seen="";}
+   nextLook=DateTime.UtcNow.AddMilliseconds(Math.Max(1200,spent.ElapsedMilliseconds*20));looking=false;
+  });
+  return false;
+ }
+ // The window looked: nothing else to do until the next change.
+ internal void Settled(){calm=seen;seen=null;}
  public bool Changed(bool verifyContents){
   foreach(var item in baseline){
    var path=Resolve(item.Key);
@@ -164,21 +194,33 @@ public sealed partial class FolderProject {
    if(writing){output.Add(key,Convert.FromBase64String(font.InnerText));font.InnerText="";font.SetAttribute("file",key);}
    else{font.RemoveAll();font.InnerText=Convert.ToBase64String(input.Read(key));}
   }
-  foreach(XmlElement node in doc.SelectNodes("/Project/Scenes/Scene/Items/Item|/Project/Prefabs/Prefab/Blueprint")){
+  var places=new Dictionary<string,int>();for(int i=ids.Count-1;i>=0;i--)places[ids[i]]=i;
+  var links=new List<string[]>();if(!writing&&input.readable)input.links=links;
+  // Two queries: a union would sort the whole document.
+  foreach(XmlElement node in doc.SelectNodes("/Project/Scenes/Scene/Items/Item").Cast<XmlElement>().Concat(doc.SelectNodes("/Project/Prefabs/Prefab/Blueprint").Cast<XmlElement>()).ToArray()){
    foreach(var field in new[]{"Art","Sound"}){
     var value=Value(node,field);
     if(field=="Sound"&&value=="-1")continue;
     if(writing)node[field].InnerText=ids[int.Parse(value)];
     else{
-     int slot=ids.IndexOf(value);
+     int slot;if(!places.TryGetValue(value,out slot))slot=-1;
      if(slot<0){
       // Someone deleted this file while another person was using it. A stand-in keeps the project open.
       if(!input.readable)throw new InvalidDataException("Unknown asset: "+value);
-      slot=ids.Count;ids.Add(value);var list=doc.DocumentElement["Assets"];var lost=doc.CreateElement("Asset");list.AppendChild(lost);
+      slot=ids.Count;ids.Add(value);places[value]=slot;var list=doc.DocumentElement["Assets"];var lost=doc.CreateElement("Asset");list.AppendChild(lost);
       foreach(var pair in new[]{new[]{"ResourceId",value},new[]{"Folder",""},new[]{"Name","missing-"+Digest(utf8.GetBytes(value)).Substring(0,6)+(field=="Sound"?".wav":".png")},new[]{"Data",Convert.ToBase64String(Project.StandInFor(field=="Sound"))},new[]{"Audio",field=="Sound"?"true":"false"},new[]{"Missing","true"}}){var part=doc.CreateElement(pair[0]);part.InnerText=pair[1];lost.AppendChild(part);}
      }
      node[field].InnerText=slot.ToString();
     }
+   }
+   if(input.readable&&node.Name=="Item"){
+    var link=new string[2];
+    foreach(var field in new[]{"Clips","Sprites"}){
+     var data=node[field];if(data==null)continue;
+     // The list is put back after the project is read, once per object.
+     if(!writing&&data.GetAttribute("file").StartsWith(SharedFolder,StringComparison.Ordinal)){link[field=="Clips"?0:1]=data.GetAttribute("file");data.RemoveAllAttributes();}
+    }
+    if(!writing)links.Add(link);
    }
    var clips=node["Clips"];
    if(clips!=null&&(writing?clips.HasChildNodes:clips.HasAttribute("file"))){
@@ -188,15 +230,51 @@ public sealed partial class FolderProject {
    }
   }
  }
+ // Painted copies have the same animations and contents. One file, named by its content, serves all of them.
+ const string SharedFolder="Settings/Shared/";
+ static readonly System.Xml.Serialization.XmlSerializer clipCodec=new System.Xml.Serialization.XmlSerializer(typeof(List<SpriteClip>),new System.Xml.Serialization.XmlRootAttribute("Clips")),
+  spriteCodec=new System.Xml.Serialization.XmlSerializer(typeof(List<ObjectSprite>),new System.Xml.Serialization.XmlRootAttribute("Sprites"));
+ // One entry per object of the scenes, in order: files of its animations and contents.
+ List<string[]> links;
+ sealed class SharedFiles {
+  readonly Dictionary<string,List<KeyValuePair<object,string>>> known=new Dictionary<string,List<KeyValuePair<object,string>>>();
+  internal readonly Dictionary<string,byte[]> Files=new Dictionary<string,byte[]>();
+  internal string Put<T>(string model,List<T> data,System.Xml.Serialization.XmlSerializer codec) where T:class {
+   if(data.Count==0)return null;
+   string id=typeof(T).Name+model;List<KeyValuePair<object,string>> list;if(!known.TryGetValue(id,out list))known.Add(id,list=new List<KeyValuePair<object,string>>());
+   foreach(var pair in list)if(Twin.List((List<T>)pair.Key,data))return pair.Value;
+   XmlDocument doc;using(var stream=new MemoryStream()){codec.Serialize(stream,data);doc=Parse(stream.ToArray());}
+   doc.DocumentElement.RemoveAllAttributes();var bytes=XmlMerge.Text(doc.DocumentElement);string key=SharedFolder+Digest(bytes).Substring(0,32)+".xml";
+   Files[key]=bytes;list.Add(new KeyValuePair<object,string>(data,key));return key;
+  }
+ }
+ static List<T> ReadShared<T>(string key,Dictionary<string,object> known,FolderProject input,System.Xml.Serialization.XmlSerializer codec){
+  object data;
+  if(!known.TryGetValue(key,out data)){
+   if(!System.Text.RegularExpressions.Regex.IsMatch(key,"^"+SharedFolder+"[0-9A-F]{32}[.]xml$"))throw new InvalidDataException("Invalid shared file: "+key);
+   using(var stream=new MemoryStream(input.Read(key)))using(var reader=XmlReader.Create(stream,Rules()))known.Add(key,data=codec.Deserialize(reader));
+  }
+  return (List<T>)data;
+ }
+ void GiveShared(Project project){
+  if(links==null)return;var known=new Dictionary<string,object>();int at=0;
+  foreach(var o in project.Scenes.SelectMany(s=>s.Items)){
+   var link=links[at++];
+   if(link[0]!=null)o.Clips=ReadShared<SpriteClip>(link[0],known,this,clipCodec).Select(c=>c.Copy()).ToList();
+   if(link[1]!=null)o.Sprites=ReadShared<ObjectSprite>(link[1],known,this,spriteCodec).Select(c=>c.Copy()).ToList();
+  }
+  links=null;
+ }
  public static FolderProject Open(string file,out Project project){return OpenForPlay(file,out project,0);}
  internal static FolderProject OpenForPlay(string file,out Project project,int megabytes){
   var folder=new FolderProject(file);
   folder.FinishSave();
   var header=Parse(folder.Read(folder.manifest)).DocumentElement;
-  folder.readable=header.GetAttribute("format")=="2";
+  folder.readable=header.GetAttribute("format")=="2"||header.GetAttribute("format")=="3";
   if(header.Name!=marker||!folder.readable&&header.GetAttribute("format")!="1")throw new InvalidDataException("Unsupported folder format.");
   var doc=Parse(folder.Read(settings));if(folder.readable)folder.Reconcile(doc);Split(doc,null,folder,null);
   using(var memory=new MemoryStream(utf8.GetBytes(doc.OuterXml)))project=Project.Deserialize(memory);
+  doc=null;folder.GiveShared(project);
   if(folder.readable){project.DropLostObjects();project.HealLinks();}
   folder.CacheArt(project);
   if(megabytes>0)project.StreamImages(megabytes);else project.DecodeAll();
@@ -263,12 +341,28 @@ public sealed partial class FolderProject {
   project.Check();
   var files=new Dictionary<string,byte[]>(StringComparer.OrdinalIgnoreCase);
   XmlDocument doc;
+  var header=project.Headers();var shared=new SharedFiles();var given=new List<string[]>();
+  if(readable){
+   var none=new List<SpriteClip>();var empty=new List<ObjectSprite>();
+   foreach(var o in project.Scenes.SelectMany(s=>s.Items))given.Add(new[]{shared.Put(o.PrefabId??"",o.Clips,clipCodec),shared.Put(o.PrefabId??"",o.Sprites,spriteCodec)});
+   // Only what repeats. Small projects stay as they were.
+   var uses=given.SelectMany(l=>l).Where(k=>k!=null).GroupBy(k=>k).ToDictionary(g=>g.Key,g=>g.Count());
+   foreach(var link in given)for(int i=0;i<2;i++)if(link[i]!=null&&uses[link[i]]<4){shared.Files.Remove(link[i]);link[i]=null;}
+   int next=0;header.Scenes=project.Scenes.Select(s=>s.WithItems(s.Items.Select(o=>{var link=given[next++];return link[0]==null&&link[1]==null?o:o.Slim(link[0]==null?o.Clips:none,link[1]==null?o.Sprites:empty);}).ToList())).ToList();
+  }
   using(var stream=new MemoryStream()){
-   Project.Codec.Serialize(stream,project.Headers());doc=Parse(stream.ToArray());
+   Project.Codec.Serialize(stream,header);stream.Position=0;doc=new XmlDocument{XmlResolver=null};using(var reader=XmlReader.Create(stream,Rules()))doc.Load(reader);
+  }
+  if(readable){
+   int at=0;foreach(XmlElement scene in doc.DocumentElement["Scenes"].ChildNodes)foreach(XmlElement node in scene["Items"].ChildNodes){
+    var link=given[at++];if(link[0]!=null)node["Clips"].SetAttribute("file",link[0]);
+    if(link[1]!=null){var part=node["Sprites"];if(part==null)node.AppendChild(part=doc.CreateElement("Sprites"));part.SetAttribute("file",link[1]);}
+   }
+   foreach(var pair in shared.Files)files.Add(pair.Key,pair.Value);
   }
   staging=new Dictionary<string,string>();Split(doc,files,this,project);
   files.Add(settings,XmlMerge.Text(doc.DocumentElement));
-  files.Add(manifest,utf8.GetBytes("<AsteriaFolder format=\""+(readable?"2":"1")+"\" settings=\"Settings/Project.xml\" />"));
+  files.Add(manifest,utf8.GetBytes("<AsteriaFolder format=\""+(!readable?"1":files.Keys.Any(k=>k.StartsWith(SharedFolder,StringComparison.Ordinal))?"3":"2")+"\" settings=\"Settings/Project.xml\" />"));
   if(Changed(true))throw new IOException("External edits detected. Save a copy in a new folder.");
   if(readable)foreach(var path in project.Folders.Concat(project.BrushFolders).Concat(project.SceneBrushes.Select(b=>b.Folder)).Distinct()){
    if(!String.IsNullOrEmpty(path))Directory.CreateDirectory(Path.GetDirectoryName(Resolve(LibraryFile(path,"check"))));
@@ -323,8 +417,8 @@ public sealed partial class FolderProject {
   // previously tracked chunk files after the manifest transaction commits.
   // Files that came from disk and left through undo stay where they are.
   var stay=new HashSet<string>(this.files.Where(f=>arrived.Contains(f.Key)&&!staging.ContainsKey(f.Key)).Select(f=>f.Value),StringComparer.OrdinalIgnoreCase);
-  Retire(baseline.Keys.Where(k=>(archive!=null&&k!=manifest&&k!=settings||k.StartsWith("Scenes/",StringComparison.Ordinal)&&(k.Contains("/Chunks/")||readable&&k.EndsWith(".scene"))||readable&&k.StartsWith("Assets/",StringComparison.Ordinal))&&!files.ContainsKey(k)&&!stay.Contains(k)).ToArray(),archive??"Library/Retired/"+prefix);
-  baseline.Clear();times.Clear();
+  Retire(baseline.Keys.Where(k=>(archive!=null&&k!=manifest&&k!=settings||k.StartsWith("Scenes/",StringComparison.Ordinal)&&(k.Contains("/Chunks/")||readable&&k.EndsWith(".scene"))||readable&&(k.StartsWith("Assets/",StringComparison.Ordinal)||k.StartsWith("Settings/Animations/",StringComparison.Ordinal)))&&!files.ContainsKey(k)&&!stay.Contains(k)).ToArray(),archive??"Library/Retired/"+prefix);
+  Epoch++;baseline.Clear();times.Clear();
   foreach(var pair in files){baseline.Add(pair.Key,Digest(pair.Value));times.Add(pair.Key,Stamp(Resolve(pair.Key)));}
   if(!readable)return;
   this.files=staging;arrived.RemoveWhere(id=>!staging.ContainsKey(id));texts.Clear();foreach(var s in project.Sources)texts[s.Id]=s.Text;

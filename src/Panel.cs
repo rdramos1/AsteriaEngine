@@ -24,7 +24,7 @@ partial class Studio {
   
   InitSceneBrowser();
   Put(left,count,160,6,56,27);count.ForeColor=dim;count.TextAlign=ContentAlignment.MiddleRight;
-  Put(left,objects,10,38,230,164);InitList(objects);
+  Put(left,objects,10,38,230,164);objects.BackColor=ink;StyleRows();
   objects.PressRow=SelectRow;
   objects.SelectedIndexChanged+=(s,e)=>{if(!busy&&!objects.Dispatching)SelectRow(objects.SelectedIndex,Keys.None);};
   objects.DoubleClick+=(s,e)=>{if(objects.SelectedItem is Asteria.Widget||objects.SelectedItem is Asteria.Canvas2D)Safe(EditCanvas);else Safe(ProgramObject);};

@@ -85,6 +85,15 @@ partial class Studio {
    // Regions
    NatureDrag(MouseButtons.Right,0,path);b.Fill=100;SetPaintTool(2);PointerStroke(MouseButtons.Left,new PointF(20,20),new PointF(1900,1260));int region=scene.Items.Count;PointerStroke(MouseButtons.Left,new PointF(20,20),new PointF(1900,1260));
    Expect(region>200&&scene.Items.Count==region,"Rectangle uses the same pattern");SetPaintTool(1);
+   // Seed
+   b.Fill=100;b.Seed=0;NatureDrag(MouseButtons.Right,0,path);NatureDrag(MouseButtons.Left,0,path);string first=NatureState();int clean=scene.Items.Count;NatureDrag(MouseButtons.Right,0,path);b.Seed=77;nature=null;NatureDrag(MouseButtons.Left,0,path);string second=NatureState();
+   NatureDrag(MouseButtons.Right,0,path);b.Seed=0;nature=null;NatureDrag(MouseButtons.Left,0,path);Expect(first.Length>1000&&second.Length>1000&&second!=first&&NatureState()==first,"Another seed gives other places and the same seed the same ones");
+   int stepsNow=history.Count;FillMap(true);string whole=NatureState();int filled=scene.Items.Count;Expect(filled>=clean*.95&&history.Count==stepsNow+1,"The whole map is one step • "+filled+" and "+clean+" by hand");
+   FillMap(false);Expect(NatureState()==whole,"Painting the whole map again adds nothing");NatureDrag(MouseButtons.Left,0,path);Expect(NatureState()==whole,"The whole map has everything the brush would paint");
+   EraseMap();Expect(!scene.Items.Any(i=>i.PaintedBy==b.Id),"Erase everything from the brush");NatureDrag(MouseButtons.Left,0,path);SyncPaintBar();Expect(paintBar.Height==76&&seedBox.Visible&&seedBox.Value==0,"Seed is in the paint bar");
+   seedLuck.Checked=true;int luck=b.Seed;Expect(luck!=0&&b.RandomSeed&&seedBox.Value==luck,"Always random draws a seed");NatureDrag(MouseButtons.Right,0,path);Expect(b.Seed==luck,"Erasing keeps the seed");NatureDrag(MouseButtons.Left,0,path);Expect(b.Seed!=luck&&b.Seed!=0,"Each stroke draws another seed");
+   Jump(-1);wild=p.Prefabs.Find(m=>m.Id==wild.Id);b=p.ObjectBrush(wild);tree=p.Prefabs.Find(m=>m.Id==tree.Id);rock=p.Prefabs.Find(m=>m.Id==rock.Id);grass=p.Prefabs.Find(m=>m.Id==grass.Id);Expect(b.Seed==luck,"Undo brings the seed back");
+   seedLuck.Checked=false;seedBox.Value=0;Expect(b.Seed==0&&!b.RandomSeed,"A typed seed stays");NatureDrag(MouseButtons.Left,0,path);
    // Panel
    mixWanted=true;SyncPaintBar();Expect(mixPanel.Visible&&paintMix.Visible&&MixRows().Count==3&&paintAmount.Value==100,"Contents panel lists the kinds");
    ClickMix(new Point(195,10));Expect(MixRows().Count==6,"A kind opens its contents");ClickMix(new Point(40,4+MixLine+8));Expect(b.Off.Count==1&&b.Variants[0].Weight==0,"One content turns off");
